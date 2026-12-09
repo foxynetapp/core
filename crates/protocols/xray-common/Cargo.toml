@@ -1,0 +1,12 @@
+[package]
+name = "foxy-xray-common"
+description = "Xray stream settings (transports, TLS, REALITY) and mux, shared by the VLESS/VMess/Trojan/Shadowsocks modules"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+foxy-module.workspace = true
+serde.workspace = true
+serde_json.workspace = true

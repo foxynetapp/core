@@ -1,0 +1,29 @@
+[package]
+name = "foxy-ffi"
+description = "UniFFI bindings for mobile: typed methods carrying core's serde types as JSON"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+name = "foxy"
+crate-type = ["cdylib", "staticlib", "lib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+foxy-core = { path = "../core" }
+foxy-wireguard.workspace = true
+base64.workspace = true
+uniffi = "=0.33.0"
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+futures = { version = "0.3", default-features = false, features = ["executor"] }

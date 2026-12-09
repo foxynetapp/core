@@ -1,0 +1,17 @@
+[Interface]
+PrivateKey = BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=
+Address = 10.8.0.2/32
+Jc = 4
+Jmin = 40
+Jmax = 70
+S1 = 10
+S2 = 20
+H1 = 5
+H2 = 6
+H3 = 7
+H4 = 8
+
+[Peer]
+PublicKey = BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=
+AllowedIPs = 0.0.0.0/0, ::/0
+Endpoint = 203.0.113.11:51821

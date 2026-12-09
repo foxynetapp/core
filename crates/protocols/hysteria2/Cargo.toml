@@ -1,0 +1,13 @@
+[package]
+name = "foxy-hysteria2"
+description = "Hysteria2 protocol module (sing-box engine)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+foxy-module.workspace = true
+percent-encoding.workspace = true
+serde.workspace = true
+serde_json.workspace = true

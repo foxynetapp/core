@@ -1,0 +1,1333 @@
+[
+ {
+  "remarks": "🇹🇷 Turkey Gaming [ gaming ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "wireguard",
+    "settings": {
+     "secretKey": "/f99lERsUQqkZRobzSfjtrBJtSjHodYurbci4u7ddiA=",
+     "address": [
+      "10.66.0.2/32"
+     ],
+     "mtu": 1400,
+     "peers": [
+      {
+       "endpoint": "203.0.113.1:21",
+       "publicKey": "Ttg+jiSUUCiUXtkj0vHKUpgfLBHGS5JRmoVo413KSyE=",
+       "keepAlive": 25,
+       "allowedIPs": [
+        "0.0.0.0/0"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇳🇱 Netherlands [ Tunnel ] [ Kids ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.2",
+       "port": 443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/c35731592471",
+      "mode": "auto",
+      "extra": {
+       "maxConnections": 4,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "100-1000",
+       "scMinPostsIntervalMs": 10,
+       "scMaxEachPostBytes": 2000000,
+       "xmux": {
+        "hMaxReusableSecs": "60-180"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "3195a2c935974780",
+      "spiderX": "/",
+      "publicKey": "45IiDRjWCaZtBW1DYZBP1rhmgyYb61joo4TBsUsDGc4"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇹🇷 Turkey [ Tunnel ] [ Kids ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.2",
+       "port": 8443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/3dd51d061726",
+      "mode": "auto",
+      "extra": {
+       "maxConnections": 4,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "100-1000",
+       "scMinPostsIntervalMs": 10,
+       "scMaxEachPostBytes": 2000000,
+       "xmux": {
+        "hMaxReusableSecs": "60-180"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "d52e36535e9f4fe7",
+      "spiderX": "/",
+      "publicKey": "1V4CZ3YSDp8eB34Jg3n614huJB9M5xxSCkUqXGWPqyw"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇧🇬 Bulgaria Gaming [ gaming ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "wireguard",
+    "settings": {
+     "secretKey": "/f99lERsUQqkZRobzSfjtrBJtSjHodYurbci4u7ddiA=",
+     "address": [
+      "10.66.0.2/32"
+     ],
+     "mtu": 1400,
+     "peers": [
+      {
+       "endpoint": "203.0.113.4:21",
+       "publicKey": "vljOCBsA0MLLMwVst1Kv7EasZtu4mVRWM320lEF7r4w=",
+       "keepAlive": 25,
+       "allowedIPs": [
+        "0.0.0.0/0"
+       ]
+      }
+     ]
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇳🇱 Netherlands [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.4",
+       "port": 443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/1b0ab160849b",
+      "mode": "stream-up",
+      "extra": {
+       "maxConnections": 4,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "100-1000",
+       "scMinPostsIntervalMs": "10",
+       "scMaxEachPostBytes": 2000000,
+       "xmux": {
+        "hMaxReusableSecs": "60-180"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "625cff8bec882cc9",
+      "spiderX": "/",
+      "publicKey": "iVgvTczfIGdqGxRUf4QOsXnc4CbzIqoYMQk3w0c31tc"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇫🇮 Finland [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.5",
+       "port": 443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/ea064163c7a3",
+      "mode": "stream-up",
+      "extra": {
+       "maxConnections": 4,
+       "scMaxEachPostBytes": 2000000,
+       "scMinPostsIntervalMs": 10,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "10-100",
+       "xmux": {
+        "hMaxReusableSecs": "60-180"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "177d0a148a02429f",
+      "spiderX": "/",
+      "publicKey": "fHLubIQADGmu3zMkt4tVVQvTIStkAfP6oo0-fxUd-xM"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇹🇷 Turkey [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.6",
+       "port": 443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/1b0ab160849b",
+      "mode": "stream-up",
+      "extra": {
+       "maxConnections": 4,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "100-1000",
+       "scMinPostsIntervalMs": 10,
+       "scMaxEachPostBytes": 2000000,
+       "xmux": {
+        "hMaxReusableSecs": "60-180"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "625cff8bec882cc9",
+      "spiderX": "/",
+      "publicKey": "iVgvTczfIGdqGxRUf4QOsXnc4CbzIqoYMQk3w0c31tc"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇪🇸 Spain [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    {
+     "address": "1.1.1.1"
+    },
+    {
+     "address": "8.8.8.8"
+    }
+   ]
+  },
+  "inbounds": [],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.7",
+       "port": 2083,
+       "users": [
+        {
+         "encryption": "none",
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "security": "tls",
+     "xhttpSettings": {
+      "path": "/5e3a3ea43c50",
+      "xmux": {
+       "maxConnections": "6"
+      },
+      "mode": "auto",
+      "host": "cdn8.example.com"
+     },
+     "tlsSettings": {
+      "serverName": "cdn8.example.com",
+      "fingerprint": "chrome",
+      "certificates": [],
+      "pinnedPeerCertSha256": "18718eff0d4811e8a505d37ee17311a7a192d11019b79865e9f523c17f568bed"
+     },
+     "sockopt": {
+      "tcpMptcp": true
+     }
+    },
+    "mux": {
+     "concurrency": 6
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇩🇪 Germany [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.7",
+       "port": 443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/83ad4db2e2a9",
+      "mode": "stream-up",
+      "extra": {
+       "maxConnections": 4,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "100-1000",
+       "scMinPostsIntervalMs": "10",
+       "scMaxEachPostBytes": 2000000,
+       "xmux": {
+        "hMaxReusableSecs": "60-180"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "abfbc222877faf13",
+      "spiderX": "/",
+      "publicKey": "XaYVms-29lbQ__pYjxBYmGxRfnKTq_zTSxETFVJDb74"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇦🇹 Austria [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    {
+     "address": "1.1.1.1"
+    },
+    {
+     "address": "8.8.8.8"
+    }
+   ]
+  },
+  "inbounds": [],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.9",
+       "port": 2087,
+       "users": [
+        {
+         "encryption": "none",
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "security": "tls",
+     "xhttpSettings": {
+      "path": "/5e3a3ea43c50",
+      "xmux": {
+       "maxConnections": "6"
+      },
+      "mode": "auto",
+      "host": "cdn8.example.com"
+     },
+     "tlsSettings": {
+      "serverName": "cdn8.example.com",
+      "fingerprint": "chrome",
+      "certificates": [],
+      "pinnedPeerCertSha256": "18718eff0d4811e8a505d37ee17311a7a192d11019b79865e9f523c17f568bed"
+     },
+     "sockopt": {
+      "tcpMptcp": true
+     }
+    },
+    "mux": {
+     "concurrency": 6
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇺🇸 USA [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    {
+     "address": "1.1.1.1"
+    },
+    {
+     "address": "8.8.8.8"
+    }
+   ]
+  },
+  "inbounds": [],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.7",
+       "port": 2096,
+       "users": [
+        {
+         "encryption": "none",
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "security": "tls",
+     "xhttpSettings": {
+      "path": "/16b97dc75dff",
+      "xmux": {
+       "maxConnections": "6"
+      },
+      "mode": "auto",
+      "host": "cdn8.example.com"
+     },
+     "tlsSettings": {
+      "serverName": "cdn8.example.com",
+      "fingerprint": "chrome",
+      "certificates": [],
+      "pinnedPeerCertSha256": "18718eff0d4811e8a505d37ee17311a7a192d11019b79865e9f523c17f568bed"
+     },
+     "sockopt": {
+      "tcpMptcp": true
+     }
+    },
+    "mux": {
+     "concurrency": 6
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇨🇦 Canada [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    {
+     "address": "1.1.1.1"
+    },
+    {
+     "address": "8.8.8.8"
+    }
+   ]
+  },
+  "inbounds": [],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.9",
+       "port": 2053,
+       "users": [
+        {
+         "encryption": "none",
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "security": "tls",
+     "xhttpSettings": {
+      "path": "/5a059b7a04fd",
+      "xmux": {
+       "maxConnections": "6"
+      },
+      "mode": "auto",
+      "host": "cdn8.example.com"
+     },
+     "tlsSettings": {
+      "serverName": "cdn8.example.com",
+      "fingerprint": "chrome",
+      "certificates": [],
+      "pinnedPeerCertSha256": "18718eff0d4811e8a505d37ee17311a7a192d11019b79865e9f523c17f568bed"
+     },
+     "sockopt": {
+      "tcpMptcp": true
+     }
+    },
+    "mux": {
+     "concurrency": 6
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇦🇱 Albania [ Tunnel ] [ Free Spotify ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    {
+     "address": "1.1.1.1"
+    },
+    {
+     "address": "8.8.8.8"
+    }
+   ]
+  },
+  "inbounds": [],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.1",
+       "port": 443,
+       "users": [
+        {
+         "encryption": "none",
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "security": "tls",
+     "xhttpSettings": {
+      "path": "/2a7560429682",
+      "xmux": {
+       "maxConnections": "6"
+      },
+      "mode": "auto",
+      "host": "cdn8.example.com"
+     },
+     "tlsSettings": {
+      "serverName": "cdn8.example.com",
+      "fingerprint": "chrome",
+      "certificates": [],
+      "pinnedPeerCertSha256": "18718eff0d4811e8a505d37ee17311a7a192d11019b79865e9f523c17f568bed"
+     },
+     "sockopt": {
+      "tcpMptcp": true
+     }
+    },
+    "mux": {
+     "concurrency": 6
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ },
+ {
+  "remarks": "🇫🇷 France [ Tunnel ]",
+  "log": {
+   "loglevel": "warning"
+  },
+  "dns": {
+   "servers": [
+    "1.1.1.1",
+    "8.8.8.8"
+   ]
+  },
+  "inbounds": [
+   {
+    "tag": "socks",
+    "listen": "127.0.0.1",
+    "port": 10808,
+    "protocol": "socks",
+    "settings": {
+     "auth": "noauth",
+     "udp": true
+    },
+    "sniffing": {
+     "enabled": true,
+     "destOverride": [
+      "http",
+      "tls"
+     ],
+     "routeOnly": true
+    }
+   }
+  ],
+  "outbounds": [
+   {
+    "tag": "proxy",
+    "protocol": "vless",
+    "settings": {
+     "vnext": [
+      {
+       "address": "203.0.113.9",
+       "port": 443,
+       "users": [
+        {
+         "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7",
+         "encryption": "none"
+        }
+       ]
+      }
+     ]
+    },
+    "streamSettings": {
+     "network": "xhttp",
+     "xhttpSettings": {
+      "path": "/381fa669fa58",
+      "mode": "stream-up",
+      "extra": {
+       "maxConnections": 40,
+       "uplinkChunkSize": 0,
+       "xPaddingBytes": "100-1000",
+       "scMinPostsIntervalMs": "30",
+       "xmux": {
+        "hMaxReusableSecs": "600-1800"
+       }
+      }
+     },
+     "security": "reality",
+     "realitySettings": {
+      "serverName": "cdn3.example.com",
+      "fingerprint": "chrome",
+      "shortId": "53d3427d984a5906",
+      "spiderX": "/",
+      "publicKey": "wCfNRCysGy8y2auMOIpasglptTLyqTW4rU21lado--k"
+     }
+    }
+   },
+   {
+    "tag": "direct",
+    "protocol": "freedom"
+   },
+   {
+    "tag": "block",
+    "protocol": "blackhole"
+   }
+  ],
+  "routing": {
+   "domainStrategy": "IPIfNonMatch",
+   "rules": [
+    {
+     "domain": [
+      "geosite:private",
+      "geosite:category-ir"
+     ],
+     "outboundTag": "direct"
+    },
+    {
+     "ip": [
+      "geoip:private",
+      "geoip:ir"
+     ],
+     "outboundTag": "direct"
+    }
+   ]
+  }
+ }
+]

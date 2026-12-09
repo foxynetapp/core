@@ -1,0 +1,205 @@
+{
+  "dns": {
+    "disable_cache": true,
+    "final": "dns-0",
+    "rules": [
+      {
+        "action": "route",
+        "domain": [
+          "router.example"
+        ],
+        "server": "provider-hosts"
+      },
+      {
+        "action": "route",
+        "mode": "or",
+        "rules": [
+          {
+            "domain_suffix": [
+              "example.ir"
+            ]
+          },
+          {
+            "domain": [
+              "bank.example"
+            ]
+          },
+          {
+            "domain_keyword": [
+              "intranet"
+            ]
+          }
+        ],
+        "server": "dns-1",
+        "strategy": "ipv4_only",
+        "type": "logical"
+      },
+      {
+        "action": "route",
+        "domain_regex": [
+          "^api\\."
+        ],
+        "server": "dns-2"
+      }
+    ],
+    "servers": [
+      {
+        "detour": "proxy",
+        "path": "/dns-query",
+        "server": "1.1.1.1",
+        "tag": "dns-0",
+        "type": "https"
+      },
+      {
+        "server": "8.8.8.8",
+        "server_port": 53,
+        "tag": "dns-1",
+        "type": "udp"
+      },
+      {
+        "detour": "proxy",
+        "server": "dns.example.net",
+        "tag": "dns-2",
+        "type": "tls"
+      },
+      {
+        "tag": "local",
+        "type": "local"
+      },
+      {
+        "predefined": {
+          "router.example": [
+            "192.168.1.1"
+          ]
+        },
+        "tag": "provider-hosts",
+        "type": "hosts"
+      }
+    ],
+    "strategy": "ipv4_only"
+  },
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": "assets/sing-box-cache.db"
+    }
+  },
+  "inbounds": [
+    {
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "auto_route": true,
+      "interface_name": "foxy-tun",
+      "mtu": 9000,
+      "stack": "mixed",
+      "strict_route": true,
+      "tag": "tun-in",
+      "type": "tun"
+    }
+  ],
+  "log": {
+    "level": "warn"
+  },
+  "outbounds": [
+    {
+      "auth_str": "fake-password",
+      "bind_interface": "Ethernet",
+      "down_mbps": 200,
+      "hop_interval": "30s",
+      "obfs": "fake-obfs",
+      "server": "tw1.example.com",
+      "server_port": 443,
+      "server_ports": [
+        "20000:30000"
+      ],
+      "tag": "proxy",
+      "tls": {
+        "alpn": [
+          "hysteria"
+        ],
+        "enabled": true,
+        "server_name": "tw1.example.com"
+      },
+      "type": "hysteria",
+      "up_mbps": 50
+    },
+    {
+      "bind_interface": "Ethernet",
+      "tag": "direct",
+      "type": "direct"
+    }
+  ],
+  "route": {
+    "default_domain_resolver": "local",
+    "default_interface": "Ethernet",
+    "final": "proxy",
+    "rule_set": [
+      {
+        "format": "binary",
+        "path": "assets/ee8cbbb2e0fb18530cb1892d4bd72b4921af2f53f10d85bf76884394c0be2c89.srs",
+        "tag": "geosite-private",
+        "type": "local"
+      },
+      {
+        "format": "binary",
+        "path": "assets/2713a3d88ffbbeac95e18078206c4fdfc37e024bec162be6a51c5d8a003be83f.srs",
+        "tag": "geosite-category-ir",
+        "type": "local"
+      },
+      {
+        "format": "binary",
+        "path": "assets/cf5389040b646dddde84362a4b07ae8b6691c40d0eb217f48c21451f294e1822.srs",
+        "tag": "geoip-ir",
+        "type": "local"
+      }
+    ],
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "hijack-dns",
+        "protocol": "dns"
+      },
+      {
+        "action": "route",
+        "mode": "or",
+        "outbound": "direct",
+        "rules": [
+          {
+            "rule_set": [
+              "geosite-private"
+            ]
+          },
+          {
+            "rule_set": [
+              "geosite-category-ir"
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "action": "resolve"
+      },
+      {
+        "action": "route",
+        "mode": "or",
+        "outbound": "direct",
+        "rules": [
+          {
+            "ip_is_private": true
+          },
+          {
+            "rule_set": [
+              "geoip-ir"
+            ]
+          }
+        ],
+        "type": "logical"
+      }
+    ]
+  }
+}

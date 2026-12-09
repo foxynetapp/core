@@ -1,0 +1,42 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/module", "crates/ffi", "crates/protocols/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+foxy-module = { path = "crates/module" }
+foxy-xray-common = { path = "crates/protocols/xray-common" }
+foxy-vless = { path = "crates/protocols/vless" }
+foxy-wireguard = { path = "crates/protocols/wireguard" }
+foxy-trojan = { path = "crates/protocols/trojan" }
+foxy-vmess = { path = "crates/protocols/vmess" }
+foxy-shadowsocks = { path = "crates/protocols/shadowsocks" }
+foxy-hysteria2 = { path = "crates/protocols/hysteria2" }
+foxy-tuic = { path = "crates/protocols/tuic" }
+foxy-openvpn = { path = "crates/protocols/openvpn" }
+foxy-amneziawg = { path = "crates/protocols/amneziawg" }
+foxy-systemvpn-common = { path = "crates/protocols/systemvpn-common" }
+foxy-ikev2 = { path = "crates/protocols/ikev2" }
+foxy-l2tp = { path = "crates/protocols/l2tp" }
+foxy-sstp = { path = "crates/protocols/sstp" }
+foxy-pptp = { path = "crates/protocols/pptp" }
+foxy-socks = { path = "crates/protocols/socks" }
+foxy-http = { path = "crates/protocols/http" }
+foxy-anytls = { path = "crates/protocols/anytls" }
+foxy-hysteria = { path = "crates/protocols/hysteria" }
+foxy-ssh = { path = "crates/protocols/ssh" }
+foxy-snell = { path = "crates/protocols/snell" }
+foxy-naive = { path = "crates/protocols/naive" }
+foxy-masque = { path = "crates/protocols/masque" }
+foxy-openconnect = { path = "crates/protocols/openconnect" }
+foxy-tailscale = { path = "crates/protocols/tailscale" }
+foxy-tailcat = { path = "crates/protocols/tailcat" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+base64 = "0.22"
+percent-encoding = "2"

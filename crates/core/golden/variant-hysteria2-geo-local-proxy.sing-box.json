@@ -1,0 +1,142 @@
+{
+  "dns": {
+    "final": "dns-0",
+    "servers": [
+      {
+        "detour": "proxy",
+        "server": "1.1.1.1",
+        "tag": "dns-0",
+        "type": "udp"
+      },
+      {
+        "detour": "proxy",
+        "server": "8.8.8.8",
+        "tag": "dns-1",
+        "type": "udp"
+      },
+      {
+        "tag": "local",
+        "type": "local"
+      }
+    ]
+  },
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": "assets/sing-box-cache.db"
+    }
+  },
+  "inbounds": [
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 10808,
+      "tag": "socks-in",
+      "type": "mixed",
+      "users": []
+    },
+    {
+      "listen": "127.0.0.1",
+      "listen_port": 10809,
+      "tag": "http-in",
+      "type": "mixed",
+      "users": []
+    }
+  ],
+  "log": {
+    "level": "warn"
+  },
+  "outbounds": [
+    {
+      "bind_interface": "Ethernet",
+      "password": "fake-auth",
+      "server": "203.0.113.56",
+      "server_port": 443,
+      "tag": "proxy",
+      "tls": {
+        "alpn": [
+          "h3"
+        ],
+        "enabled": true,
+        "insecure": false,
+        "server_name": "hy.example.com"
+      },
+      "type": "hysteria2"
+    },
+    {
+      "bind_interface": "Ethernet",
+      "tag": "direct",
+      "type": "direct"
+    }
+  ],
+  "route": {
+    "default_domain_resolver": "local",
+    "default_interface": "Ethernet",
+    "final": "proxy",
+    "rule_set": [
+      {
+        "format": "binary",
+        "path": "assets/ee8cbbb2e0fb18530cb1892d4bd72b4921af2f53f10d85bf76884394c0be2c89.srs",
+        "tag": "geosite-private",
+        "type": "local"
+      },
+      {
+        "format": "binary",
+        "path": "assets/2713a3d88ffbbeac95e18078206c4fdfc37e024bec162be6a51c5d8a003be83f.srs",
+        "tag": "geosite-category-ir",
+        "type": "local"
+      },
+      {
+        "format": "binary",
+        "path": "assets/cf5389040b646dddde84362a4b07ae8b6691c40d0eb217f48c21451f294e1822.srs",
+        "tag": "geoip-ir",
+        "type": "local"
+      }
+    ],
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "hijack-dns",
+        "protocol": "dns"
+      },
+      {
+        "action": "route",
+        "mode": "or",
+        "outbound": "direct",
+        "rules": [
+          {
+            "rule_set": [
+              "geosite-private"
+            ]
+          },
+          {
+            "rule_set": [
+              "geosite-category-ir"
+            ]
+          }
+        ],
+        "type": "logical"
+      },
+      {
+        "action": "resolve"
+      },
+      {
+        "action": "route",
+        "mode": "or",
+        "outbound": "direct",
+        "rules": [
+          {
+            "ip_is_private": true
+          },
+          {
+            "rule_set": [
+              "geoip-ir"
+            ]
+          }
+        ],
+        "type": "logical"
+      }
+    ]
+  }
+}

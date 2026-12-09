@@ -1,0 +1,160 @@
+{
+  "dns": {
+    "hosts": {
+      "srv.example.com": [
+        "198.51.100.9",
+        "2001:db8::9"
+      ]
+    },
+    "servers": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ]
+  },
+  "inbounds": [
+    {
+      "protocol": "tun",
+      "settings": {
+        "autoOutboundsInterface": "Ethernet",
+        "autoSystemRoutingTable": [
+          "0.0.0.0/0",
+          "::/0"
+        ],
+        "autoSystemWfpBlockLeak": [
+          "dns",
+          "misconfigtun"
+        ],
+        "dns": [
+          "172.19.0.2"
+        ],
+        "gateway": [
+          "172.19.0.1/30",
+          "fdfe:dcba:9876::1/126"
+        ],
+        "mtu": 9000,
+        "name": "foxy-tun"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "tag": "socks-in"
+    }
+  ],
+  "log": {
+    "dnsLog": false,
+    "loglevel": "warning"
+  },
+  "outbounds": [
+    {
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "srv.example.com",
+            "port": 443,
+            "users": [
+              {
+                "encryption": "none",
+                "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "realitySettings": {
+          "fingerprint": "chrome",
+          "publicKey": "45IiDRjWCaZtBW1DYZBP1rhmgyYb61joo4TBsUsDGc4",
+          "serverName": "cdn3.example.com",
+          "shortId": "3195a2c935974780",
+          "spiderX": "/"
+        },
+        "security": "reality",
+        "sockopt": {
+          "domainStrategy": "UseIP",
+          "interface": "Ethernet"
+        },
+        "xhttpSettings": {
+          "extra": {
+            "scMaxEachPostBytes": 2000000,
+            "scMinPostsIntervalMs": 10,
+            "uplinkChunkSize": 0,
+            "xPaddingBytes": "100-1000",
+            "xmux": {
+              "hMaxReusableSecs": "60-180"
+            }
+          },
+          "mode": "auto",
+          "path": "/c35731592471"
+        }
+      },
+      "tag": "proxy"
+    },
+    {
+      "protocol": "freedom",
+      "streamSettings": {
+        "sockopt": {
+          "interface": "Ethernet"
+        }
+      },
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    },
+    {
+      "protocol": "dns",
+      "settings": {
+        "nonIPQuery": "skip"
+      },
+      "tag": "dns-out"
+    }
+  ],
+  "policy": {
+    "levels": {
+      "0": {
+        "connIdle": 300,
+        "downlinkOnly": 1,
+        "handshake": 4,
+        "uplinkOnly": 1
+      }
+    }
+  },
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [
+      {
+        "inboundTag": [
+          "socks-in"
+        ],
+        "outboundTag": "dns-out",
+        "port": "53",
+        "type": "field"
+      },
+      {
+        "domain": [
+          "ext:04117006788e6b6c2130fb37d1cfa065c4474a09eb5d9ffed475633824003044.dat:private",
+          "ext:04117006788e6b6c2130fb37d1cfa065c4474a09eb5d9ffed475633824003044.dat:category-ir"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      },
+      {
+        "ip": [
+          "ext:9d973055152882ba372988bcc7f4c5beceb68f14bc3b2555d78e1dfe46ecc6d8.dat:private",
+          "ext:9d973055152882ba372988bcc7f4c5beceb68f14bc3b2555d78e1dfe46ecc6d8.dat:ir"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      }
+    ]
+  }
+}

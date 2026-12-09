@@ -1,0 +1,13 @@
+[package]
+name = "foxy-http"
+description = "HTTP/HTTPS proxy module (sing-box or Xray engine)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+foxy-module.workspace = true
+foxy-xray-common.workspace = true
+serde.workspace = true
+serde_json.workspace = true

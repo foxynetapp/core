@@ -1,0 +1,183 @@
+{
+  "dns": {
+    "disableCache": true,
+    "disableFallbackIfMatch": true,
+    "hosts": {
+      "domain:alias.example": "cdn.example.com",
+      "full:router.example": [
+        "192.168.1.1"
+      ]
+    },
+    "queryStrategy": "UseIPv4",
+    "servers": [
+      "https://1.1.1.1/dns-query",
+      {
+        "address": "8.8.8.8",
+        "domains": [
+          "domain:example.ir",
+          "full:bank.example",
+          "keyword:intranet"
+        ],
+        "expectIPs": [
+          "10.0.0.0/8"
+        ],
+        "port": 53,
+        "queryStrategy": "UseIPv4",
+        "skipFallback": true,
+        "timeoutMs": 2000
+      },
+      {
+        "address": "tls://dns.example.net",
+        "domains": [
+          "regexp:^api\\."
+        ]
+      }
+    ],
+    "tag": "dns-query"
+  },
+  "inbounds": [
+    {
+      "protocol": "tun",
+      "settings": {
+        "autoOutboundsInterface": "Ethernet",
+        "autoSystemRoutingTable": [
+          "0.0.0.0/0",
+          "::/0"
+        ],
+        "autoSystemWfpBlockLeak": [
+          "dns",
+          "misconfigtun"
+        ],
+        "dns": [
+          "172.19.0.2"
+        ],
+        "gateway": [
+          "172.19.0.1/30",
+          "fdfe:dcba:9876::1/126"
+        ],
+        "mtu": 9000,
+        "name": "foxy-tun"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "tag": "socks-in"
+    }
+  ],
+  "log": {
+    "dnsLog": false,
+    "loglevel": "warning"
+  },
+  "outbounds": [
+    {
+      "mux": {
+        "concurrency": 4,
+        "enabled": true
+      },
+      "protocol": "shadowsocks",
+      "settings": {
+        "servers": [
+          {
+            "UoTVersion": 1,
+            "address": "no1.example.com",
+            "method": "aes-128-gcm",
+            "password": "pw",
+            "port": 443,
+            "uot": true
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "ws",
+        "security": "tls",
+        "sockopt": {
+          "interface": "Ethernet"
+        },
+        "tlsSettings": {
+          "serverName": "no1.example.com"
+        },
+        "wsSettings": {
+          "host": "",
+          "path": "/ss"
+        }
+      },
+      "tag": "proxy",
+      "targetStrategy": "UseIPv4"
+    },
+    {
+      "protocol": "freedom",
+      "streamSettings": {
+        "sockopt": {
+          "interface": "Ethernet"
+        }
+      },
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    },
+    {
+      "protocol": "dns",
+      "settings": {
+        "nonIPQuery": "skip"
+      },
+      "tag": "dns-out"
+    }
+  ],
+  "policy": {
+    "levels": {
+      "0": {
+        "connIdle": 300,
+        "downlinkOnly": 1,
+        "handshake": 4,
+        "uplinkOnly": 1
+      }
+    }
+  },
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [
+      {
+        "inboundTag": [
+          "dns-query"
+        ],
+        "ip": [
+          "8.8.8.8"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      },
+      {
+        "inboundTag": [
+          "socks-in"
+        ],
+        "outboundTag": "dns-out",
+        "port": "53",
+        "type": "field"
+      },
+      {
+        "domain": [
+          "ext:04117006788e6b6c2130fb37d1cfa065c4474a09eb5d9ffed475633824003044.dat:private",
+          "ext:04117006788e6b6c2130fb37d1cfa065c4474a09eb5d9ffed475633824003044.dat:category-ir"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      },
+      {
+        "ip": [
+          "ext:9d973055152882ba372988bcc7f4c5beceb68f14bc3b2555d78e1dfe46ecc6d8.dat:private",
+          "ext:9d973055152882ba372988bcc7f4c5beceb68f14bc3b2555d78e1dfe46ecc6d8.dat:ir"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      }
+    ]
+  }
+}

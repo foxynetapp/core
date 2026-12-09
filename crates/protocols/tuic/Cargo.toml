@@ -1,0 +1,12 @@
+[package]
+name = "foxy-tuic"
+description = "TUIC v5 protocol module (sing-box engine)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+foxy-module.workspace = true
+serde.workspace = true
+serde_json.workspace = true

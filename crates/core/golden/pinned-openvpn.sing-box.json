@@ -1,0 +1,109 @@
+{
+  "dns": {
+    "final": "dns-0",
+    "servers": [
+      {
+        "detour": "tunnel",
+        "server": "1.1.1.1",
+        "tag": "dns-0",
+        "type": "udp"
+      },
+      {
+        "detour": "tunnel",
+        "server": "8.8.8.8",
+        "tag": "dns-1",
+        "type": "udp"
+      },
+      {
+        "tag": "local",
+        "type": "local"
+      }
+    ],
+    "strategy": "ipv4_only"
+  },
+  "endpoints": [
+    {
+      "bind_interface": "Ethernet",
+      "mode": "tls",
+      "route_no_pull": true,
+      "servers": [
+        {
+          "network": "udp",
+          "server": "198.51.100.9",
+          "server_port": 1194
+        },
+        {
+          "network": "tcp",
+          "server": "203.0.113.5",
+          "server_port": 443
+        }
+      ],
+      "tag": "tunnel",
+      "tls": {
+        "certificate": "-----BEGIN CERTIFICATE-----\nRkFLRS1DQQ==\n-----END CERTIFICATE-----",
+        "remote_certificate_tls": "server"
+      },
+      "type": "openvpn-client"
+    }
+  ],
+  "experimental": {
+    "cache_file": {
+      "enabled": true,
+      "path": "assets/sing-box-cache.db"
+    }
+  },
+  "inbounds": [
+    {
+      "address": [
+        "172.19.0.1/30",
+        "fdfe:dcba:9876::1/126"
+      ],
+      "auto_route": true,
+      "interface_name": "foxy-tun",
+      "mtu": 1420,
+      "stack": "mixed",
+      "strict_route": true,
+      "tag": "tun-in",
+      "type": "tun"
+    }
+  ],
+  "log": {
+    "level": "warn"
+  },
+  "outbounds": [
+    {
+      "bind_interface": "Ethernet",
+      "tag": "direct",
+      "type": "direct"
+    }
+  ],
+  "route": {
+    "default_domain_resolver": "local",
+    "default_interface": "Ethernet",
+    "final": "tunnel",
+    "rules": [
+      {
+        "action": "sniff"
+      },
+      {
+        "action": "reject",
+        "ip_version": 6
+      },
+      {
+        "action": "route",
+        "ip_cidr": [
+          "198.51.100.9"
+        ],
+        "outbound": "direct"
+      },
+      {
+        "action": "route",
+        "ip_cidr": [
+          "1.1.1.1",
+          "8.8.8.8"
+        ],
+        "outbound": "tunnel"
+      }
+    ]
+  }
+}

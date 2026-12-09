@@ -1,0 +1,153 @@
+{
+  "dns": {
+    "servers": [
+      "1.1.1.1",
+      "8.8.8.8"
+    ]
+  },
+  "inbounds": [
+    {
+      "protocol": "tun",
+      "settings": {
+        "autoOutboundsInterface": "Ethernet",
+        "autoSystemRoutingTable": [
+          "0.0.0.0/0",
+          "::/0"
+        ],
+        "autoSystemWfpBlockLeak": [
+          "dns",
+          "misconfigtun"
+        ],
+        "dns": [
+          "172.19.0.2"
+        ],
+        "gateway": [
+          "172.19.0.1/30",
+          "fdfe:dcba:9876::1/126"
+        ],
+        "mtu": 9000,
+        "name": "foxy-tun"
+      },
+      "sniffing": {
+        "destOverride": [
+          "http",
+          "tls",
+          "quic"
+        ],
+        "enabled": true,
+        "routeOnly": true
+      },
+      "tag": "socks-in"
+    }
+  ],
+  "log": {
+    "dnsLog": false,
+    "loglevel": "warning"
+  },
+  "outbounds": [
+    {
+      "mux": {
+        "concurrency": 6,
+        "enabled": false
+      },
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "203.0.113.7",
+            "port": 2083,
+            "users": [
+              {
+                "encryption": "none",
+                "id": "bc1b3fe3-69fb-4d83-9f8e-fe67b27c95f7"
+              }
+            ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "xhttp",
+        "security": "tls",
+        "sockopt": {
+          "interface": "Ethernet",
+          "tcpMptcp": true
+        },
+        "tlsSettings": {
+          "fingerprint": "chrome",
+          "pinnedPeerCertSha256": "18718eff0d4811e8a505d37ee17311a7a192d11019b79865e9f523c17f568bed",
+          "serverName": "cdn8.example.com"
+        },
+        "xhttpSettings": {
+          "extra": {
+            "xmux": {
+              "maxConnections": 6
+            }
+          },
+          "host": "cdn8.example.com",
+          "mode": "auto",
+          "path": "/5e3a3ea43c50"
+        }
+      },
+      "tag": "proxy"
+    },
+    {
+      "protocol": "freedom",
+      "streamSettings": {
+        "sockopt": {
+          "interface": "Ethernet"
+        }
+      },
+      "tag": "direct"
+    },
+    {
+      "protocol": "blackhole",
+      "tag": "block"
+    },
+    {
+      "protocol": "dns",
+      "settings": {
+        "nonIPQuery": "skip"
+      },
+      "tag": "dns-out"
+    }
+  ],
+  "policy": {
+    "levels": {
+      "0": {
+        "connIdle": 300,
+        "downlinkOnly": 1,
+        "handshake": 4,
+        "uplinkOnly": 1
+      }
+    }
+  },
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [
+      {
+        "inboundTag": [
+          "socks-in"
+        ],
+        "outboundTag": "dns-out",
+        "port": "53",
+        "type": "field"
+      },
+      {
+        "domain": [
+          "ext:04117006788e6b6c2130fb37d1cfa065c4474a09eb5d9ffed475633824003044.dat:private",
+          "ext:04117006788e6b6c2130fb37d1cfa065c4474a09eb5d9ffed475633824003044.dat:category-ir"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      },
+      {
+        "ip": [
+          "ext:9d973055152882ba372988bcc7f4c5beceb68f14bc3b2555d78e1dfe46ecc6d8.dat:private",
+          "ext:9d973055152882ba372988bcc7f4c5beceb68f14bc3b2555d78e1dfe46ecc6d8.dat:ir"
+        ],
+        "outboundTag": "direct",
+        "type": "field"
+      }
+    ]
+  }
+}

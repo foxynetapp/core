@@ -1,0 +1,949 @@
+{
+ "format": "usub",
+ "version": 1,
+ "revision": 0,
+ "id": "sub_test",
+ "issuedAt": "1795000000",
+ "lang": "en",
+ "brand": {
+  "name": "Test VPN",
+  "supportUrl": "https://support.example.com"
+ },
+ "account": {
+  "label": "user1",
+  "expiresAt": "1798761600",
+  "plan": "Pro",
+  "credentials": {
+   "vless": {
+    "id": "00000000-0000-4000-8000-000000000001"
+   },
+   "trojan": {
+    "password": "fake-password"
+   },
+   "hysteria2": {
+    "password": "fake-password"
+   },
+   "openvpn": {
+    "username": "user1",
+    "password": "fake-password",
+    "certPem": "-----BEGIN CERTIFICATE-----\nRkFLRS1DRVJU\n-----END CERTIFICATE-----\n",
+    "keyPem": "-----BEGIN PRIVATE KEY-----\nRkFLRS1LRVk=\n-----END PRIVATE KEY-----\n"
+   },
+   "ikev2": {
+    "username": "user1",
+    "password": "fake-password"
+   }
+  }
+ },
+ "limits": {
+  "uploadBytes": "1073741824",
+  "downloadBytes": "5368709120",
+  "totalBytes": "107374182400"
+ },
+ "servers": {
+  "items": [
+   {
+    "id": "srv-01",
+    "display": {
+     "name": "Frankfurt XHTTP",
+     "exitCountry": "DE",
+     "status": "STATUS_RECOMMENDED",
+     "tags": [
+      "streaming"
+     ]
+    },
+    "vless": {
+     "address": "de1.example.com",
+     "port": 443,
+     "stream": {
+      "xhttp": {
+       "path": "/x",
+       "mode": "auto",
+       "xPaddingBytes": "100-1000",
+       "xmux": {
+        "maxConcurrency": "16-32"
+       }
+      },
+      "reality": {
+       "serverName": "www.example.org",
+       "fingerprint": "chrome",
+       "publicKey": "RkFLRS1SRUFMSVRZLVBVQkxJQy1LRVktMzItQllURVM",
+       "shortId": "0123456789abcdef"
+      }
+     }
+    }
+   },
+   {
+    "id": "srv-02",
+    "display": {
+     "name": "Frankfurt WS",
+     "exitCountry": "DE"
+    },
+    "vless": {
+     "address": "de2.example.com",
+     "port": 443,
+     "stream": {
+      "ws": {
+       "path": "/ws",
+       "host": "de2.example.com",
+       "earlyData": 2048
+      },
+      "tls": {
+       "serverName": "de2.example.com",
+       "alpn": [
+        "http/1.1"
+       ],
+       "fingerprint": "chrome"
+      }
+     }
+    }
+   },
+   {
+    "id": "srv-03",
+    "display": {
+     "name": "Amsterdam gRPC",
+     "exitCountry": "NL"
+    },
+    "vless": {
+     "address": "nl1.example.com",
+     "port": 443,
+     "stream": {
+      "grpc": {
+       "serviceName": "svc"
+      },
+      "tls": {
+       "serverName": "nl1.example.com",
+       "fingerprint": "firefox"
+      }
+     }
+    }
+   },
+   {
+    "id": "srv-04",
+    "display": {
+     "name": "Helsinki Vision",
+     "exitCountry": "FI"
+    },
+    "vless": {
+     "address": "fi1.example.com",
+     "port": 443,
+     "flow": "xtls-rprx-vision",
+     "stream": {
+      "reality": {
+       "serverName": "www.example.org",
+       "publicKey": "RkFLRS1SRUFMSVRZLVBVQkxJQy1LRVktMzItQllURVM",
+       "shortId": "ab"
+      }
+     },
+     "mux": {
+      "enabled": false
+     }
+    }
+   },
+   {
+    "id": "srv-05",
+    "display": {
+     "name": "Paris Trojan",
+     "exitCountry": "FR"
+    },
+    "trojan": {
+     "address": "fr1.example.com",
+     "port": 443,
+     "stream": {
+      "ws": {
+       "path": "/t"
+      },
+      "tls": {
+       "serverName": "fr1.example.com"
+      }
+     }
+    }
+   },
+   {
+    "id": "srv-06",
+    "display": {
+     "name": "Madrid VMess",
+     "exitCountry": "ES"
+    },
+    "vmess": {
+     "address": "es1.example.com",
+     "port": 8443,
+     "id": "00000000-0000-4000-8000-000000000006",
+     "stream": {
+      "httpupgrade": {
+       "path": "/u",
+       "host": "es1.example.com"
+      },
+      "tls": {
+       "serverName": "es1.example.com"
+      }
+     }
+    }
+   },
+   {
+    "id": "srv-07",
+    "display": {
+     "name": "Tokyo Shadowsocks",
+     "exitCountry": "JP"
+    },
+    "shadowsocks": {
+     "address": "203.0.113.7",
+     "port": 8388,
+     "method": "2022-blake3-aes-128-gcm",
+     "password": "RkFLRS1TUy0yMDIyLUtFWQ=="
+    }
+   },
+   {
+    "id": "srv-08",
+    "display": {
+     "name": "Amsterdam UDP",
+     "exitCountry": "NL",
+     "tags": [
+      "gaming"
+     ]
+    },
+    "hysteria2": {
+     "address": "nl2.example.com",
+     "port": 443,
+     "hopPorts": [
+      "20000-30000"
+     ],
+     "sni": "nl2.example.com",
+     "obfs": "salamander",
+     "obfsPassword": "fake-obfs"
+    }
+   },
+   {
+    "id": "srv-09",
+    "display": {
+     "name": "Warsaw TUIC",
+     "exitCountry": "PL"
+    },
+    "tuic": {
+     "address": "pl1.example.com",
+     "port": 443,
+     "uuid": "00000000-0000-4000-8000-000000000009",
+     "password": "fake-password",
+     "congestionControl": "bbr",
+     "sni": "pl1.example.com"
+    }
+   },
+   {
+    "id": "srv-10",
+    "display": {
+     "name": "Helsinki WireGuard",
+     "exitCountry": "FI"
+    },
+    "wireguard": {
+     "privateKey": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+     "addresses": [
+      "10.66.12.34/32"
+     ],
+     "dns": [
+      "1.1.1.1"
+     ],
+     "mtu": 1400,
+     "peers": [
+      {
+       "publicKey": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=",
+       "presharedKey": "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwM=",
+       "address": "203.0.113.12",
+       "port": 51820,
+       "persistentKeepalive": 25
+      }
+     ]
+    }
+   },
+   {
+    "id": "srv-11",
+    "display": {
+     "name": "Riga AmneziaWG",
+     "exitCountry": "LV"
+    },
+    "amneziawg": {
+     "wireguard": {
+      "privateKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+      "addresses": [
+       "10.8.0.2/32"
+      ],
+      "peers": [
+       {
+        "publicKey": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=",
+        "address": "203.0.113.11",
+        "port": 51821
+       }
+      ]
+     },
+     "jc": 4,
+     "jmin": 40,
+     "jmax": 70,
+     "s1": 10,
+     "s2": 20,
+     "h1": "5",
+     "h2": "6",
+     "h3": "7",
+     "h4": "8"
+    }
+   },
+   {
+    "id": "srv-12",
+    "display": {
+     "name": "Vienna OpenVPN",
+     "exitCountry": "AT"
+    },
+    "openvpn": {
+     "remotes": [
+      {
+       "address": "at1.example.com",
+       "port": 8080,
+       "proto": "tcp"
+      },
+      {
+       "address": "at1.example.com",
+       "port": 81,
+       "proto": "udp"
+      }
+     ],
+     "caPem": "-----BEGIN CERTIFICATE-----\nRkFLRS1DQQ==\n-----END CERTIFICATE-----\n",
+     "remoteCertTls": true,
+     "cipher": "AES-256-CBC",
+     "dataCiphers": [
+      "AES-256-CBC",
+      "AES-256-GCM"
+     ],
+     "auth": "SHA256",
+     "tunMtu": 1400,
+     "mssfix": 1360
+    }
+   },
+   {
+    "id": "srv-13",
+    "display": {
+     "name": "London IKEv2",
+     "exitCountry": "GB"
+    },
+    "ikev2": {
+     "address": "gb1.example.com",
+     "remoteId": "gb1.example.com",
+     "auth": "IKEV2_AUTH_EAP_MSCHAPV2"
+    }
+   },
+   {
+    "display": {
+     "name": "New York SOCKS5",
+     "exitCountry": "US"
+    },
+    "socks": {
+     "address": "203.0.113.14",
+     "port": 1080,
+     "username": "user1",
+     "password": "fake-password"
+    },
+    "id": "srv-14"
+   },
+   {
+    "display": {
+     "name": "New York HTTPS",
+     "exitCountry": "US"
+    },
+    "http": {
+     "address": "us2.example.com",
+     "port": 443,
+     "username": "user1",
+     "password": "fake-password",
+     "headers": {
+      "X-Token": "fake"
+     },
+     "tls": {
+      "serverName": "us2.example.com"
+     }
+    },
+    "id": "srv-15"
+   },
+   {
+    "display": {
+     "name": "New York HTTPS h2",
+     "exitCountry": "US"
+    },
+    "http": {
+     "address": "us3.example.com",
+     "port": 443,
+     "tls": {
+      "serverName": "us3.example.com",
+      "alpn": [
+       "h2"
+      ]
+     }
+    },
+    "id": "srv-16"
+   },
+   {
+    "display": {
+     "name": "Seoul AnyTLS",
+     "exitCountry": "KR"
+    },
+    "anytls": {
+     "address": "kr1.example.com",
+     "port": 443,
+     "password": "fake-password",
+     "tls": {
+      "serverName": "kr1.example.com"
+     }
+    },
+    "id": "srv-17"
+   },
+   {
+    "display": {
+     "name": "Taipei Hysteria",
+     "exitCountry": "TW"
+    },
+    "hysteria": {
+     "address": "tw1.example.com",
+     "port": 443,
+     "hopPorts": [
+      "20000-30000"
+     ],
+     "password": "fake-password",
+     "upMbps": 50,
+     "downMbps": 200,
+     "obfs": "fake-obfs",
+     "sni": "tw1.example.com"
+    },
+    "id": "srv-18"
+   },
+   {
+    "display": {
+     "name": "Toronto SSH",
+     "exitCountry": "CA"
+    },
+    "ssh": {
+     "address": "ca1.example.com",
+     "username": "user1",
+     "password": "fake-password",
+     "hostKeys": [
+      "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl"
+     ]
+    },
+    "id": "srv-19"
+   },
+   {
+    "display": {
+     "name": "Hong Kong Snell",
+     "exitCountry": "HK"
+    },
+    "snell": {
+     "address": "hk1.example.com",
+     "port": 443,
+     "version": 4,
+     "psk": "fake-psk",
+     "obfsMode": "tls",
+     "obfsHost": "www.example.org"
+    },
+    "id": "srv-20"
+   },
+   {
+    "display": {
+     "name": "Hong Kong Snell 6 over ShadowTLS",
+     "exitCountry": "HK"
+    },
+    "snell": {
+     "address": "hk2.example.com",
+     "port": 443,
+     "version": 6,
+     "psk": "fake-psk",
+     "shadowTls": {
+      "version": 3,
+      "password": "fake-password",
+      "tls": {
+       "serverName": "www.example.org"
+      }
+     }
+    },
+    "id": "srv-21"
+   },
+   {
+    "display": {
+     "name": "Singapore NaiveProxy",
+     "exitCountry": "SG"
+    },
+    "naive": {
+     "address": "sg1.example.com",
+     "username": "user1",
+     "password": "fake-password"
+    },
+    "id": "srv-22"
+   },
+   {
+    "display": {
+     "name": "Tokyo SS over ShadowTLS",
+     "exitCountry": "JP"
+    },
+    "shadowsocks": {
+     "address": "jp1.example.com",
+     "port": 443,
+     "method": "2022-blake3-aes-128-gcm",
+     "password": "RkFLRS1TUy0yMDIyLUtFWQ==",
+     "shadowTls": {
+      "version": 3,
+      "password": "fake-password",
+      "tls": {
+       "serverName": "www.example.org"
+      }
+     }
+    },
+    "id": "srv-23"
+   },
+   {
+    "display": {
+     "name": "WARP over MASQUE",
+     "exitCountry": "NL"
+    },
+    "masque": {
+     "address": "162.159.198.1",
+     "port": 443,
+     "tls": {
+      "serverName": "consumer-masque.cloudflareclient.com"
+     },
+     "warp": {
+      "privateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg8tA82PPRuDPN6As9/6GYTDHt9w7vWRncBz7fzQ7PfiqhRANCAASYvsh8OUThCdOOZoFsTyMfugYyr6LHBMoIiFxQMBys5SyRCN4aDSlY1QcNzcQ/MNGFStuDL7l1lgn/mhqKYUy4",
+      "addresses": [
+       "172.16.0.2/32",
+       "2606:4700:110:8a36::2/128"
+      ],
+      "publicKey": "MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEE+KueRgcPsYHaoawXEJ/QgbrPjhnWywr2zNbum1AeuYHYXZ8jFVkSbfxUi6Kau2Hi3wCqNh+pEJte2KX5lYbPQ=="
+     }
+    },
+    "id": "srv-24"
+   },
+   {
+    "display": {
+     "name": "Frankfurt OpenConnect",
+     "exitCountry": "DE"
+    },
+    "openconnect": {
+     "address": "vpn.example.net",
+     "username": "user1",
+     "password": "fake-password",
+     "peerFingerprints": [
+      "pin-sha256:RkFLRS1QSU4tU0hBMjU2LTMyLUJZVEVTLTAwMDAwMDA="
+     ]
+    },
+    "id": "srv-25"
+   },
+   {
+    "display": {
+     "name": "Office Tailscale",
+     "exitCountry": "DE"
+    },
+    "tailscale": {
+     "controlUrl": "https://hs.example.com",
+     "authKey": "tskey-auth-fake",
+     "exitNode": "100.64.0.1"
+    },
+    "id": "srv-26"
+   },
+   {
+    "display": {
+     "name": "Oslo mKCP",
+     "exitCountry": "NO"
+    },
+    "id": "srv-27",
+    "vmess": {
+     "address": "no1.example.com",
+     "port": 2083,
+     "stream": {
+      "kcp": {
+       "mtu": 1350,
+       "tti": 20,
+       "uplinkCapacity": 5,
+       "downlinkCapacity": 20,
+       "headerType": "wechat-video",
+       "seed": "fake-seed"
+      }
+     },
+     "id": "00000000-0000-4000-8000-000000000008"
+    }
+   },
+   {
+    "display": {
+     "name": "Oslo raw HTTP header",
+     "exitCountry": "NO"
+    },
+    "id": "srv-28",
+    "vmess": {
+     "address": "no2.example.com",
+     "port": 80,
+     "stream": {
+      "raw": {
+       "headerType": "http",
+       "httpHosts": [
+        "www.example.org"
+       ],
+       "httpPaths": [
+        "/a"
+       ],
+       "httpHeaders": {
+        "User-Agent": "Mozilla/5.0"
+       }
+      }
+     },
+     "id": "00000000-0000-4000-8000-000000000008"
+    }
+   },
+   {
+    "display": {
+     "name": "Lisbon WS tuned",
+     "exitCountry": "PT"
+    },
+    "trojan": {
+     "address": "pt1.example.com",
+     "port": 443,
+     "stream": {
+      "ws": {
+       "path": "/w",
+       "host": "pt1.example.com",
+       "headers": {
+        "X-Fake": "1"
+       },
+       "heartbeatPeriod": 30
+      },
+      "tls": {
+       "serverName": "pt1.example.com"
+      }
+     }
+    },
+    "id": "srv-29"
+   },
+   {
+    "display": {
+     "name": "Lisbon gRPC tuned",
+     "exitCountry": "PT"
+    },
+    "vless": {
+     "address": "pt2.example.com",
+     "port": 443,
+     "stream": {
+      "grpc": {
+       "serviceName": "svc",
+       "userAgent": "grpc-go/1.70",
+       "idleTimeout": 60,
+       "healthCheckTimeout": 20,
+       "permitWithoutStream": true,
+       "initialWindowsSize": 65536
+      },
+      "tls": {
+       "serverName": "pt2.example.com"
+      }
+     }
+    },
+    "id": "srv-30"
+   },
+   {
+    "display": {
+     "name": "Zurich XHTTP split",
+     "exitCountry": "CH"
+    },
+    "vless": {
+     "address": "ch1.example.com",
+     "port": 443,
+     "stream": {
+      "xhttp": {
+       "path": "/up",
+       "mode": "packet-up",
+       "download": {
+        "address": "ch2.example.com",
+        "port": 443,
+        "stream": {
+         "xhttp": {
+          "path": "/down"
+         },
+         "tls": {
+          "serverName": "ch2.example.com"
+         }
+        }
+       }
+      },
+      "tls": {
+       "serverName": "ch1.example.com"
+      }
+     }
+    },
+    "id": "srv-31"
+   },
+   {
+    "display": {
+     "name": "Vilnius fragment",
+     "exitCountry": "LT"
+    },
+    "vmess": {
+     "address": "lt1.example.com",
+     "port": 443,
+     "id": "00000000-0000-4000-8000-000000000007",
+     "stream": {
+      "ws": {
+       "path": "/f"
+      },
+      "tls": {
+       "serverName": "lt1.example.com"
+      },
+      "sockopt": {
+       "tcpCongestion": "bbr",
+       "tcpKeepAliveInterval": 15,
+       "tcpUserTimeout": 10000,
+       "happyEyeballs": {
+        "tryDelayMs": 250,
+        "prioritizeIpv6": false,
+        "interleave": 1,
+        "maxConcurrentTry": 4
+       },
+       "fragment": {
+        "packets": "tlshello",
+        "length": "100-200",
+        "interval": "10-20"
+       },
+       "noises": [
+        {
+         "type": "rand",
+         "packet": "10-20",
+         "delay": "10-16"
+        }
+       ]
+      }
+     }
+    },
+    "id": "srv-32"
+   },
+   {
+    "display": {
+     "name": "Prague Hysteria2 pinned",
+     "exitCountry": "CZ"
+    },
+    "hysteria2": {
+     "address": "cz1.example.com",
+     "port": 443,
+     "password": "fake-password",
+     "sni": "cz1.example.com",
+     "pinSha256": "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+    },
+    "id": "srv-33"
+   },
+   {
+    "display": {
+     "name": "Prague Hysteria2 hop 60s",
+     "exitCountry": "CZ"
+    },
+    "hysteria2": {
+     "address": "cz2.example.com",
+     "port": 443,
+     "hopPorts": [
+      "20000-30000"
+     ],
+     "hopInterval": 60,
+     "password": "fake-password",
+     "caPem": "-----BEGIN CERTIFICATE-----\r\nMIIBGjCBwaADAgECAgEBMAoGCCqGSM49BAMCMBcxFTATBgNVBAMMDEZveHkgdGVz\r\ndCBDQTAeFw0yNjAxMDEwMDAwMDBaFw0zNTEyMzAwMDAwMDBaMBcxFTATBgNVBAMM\r\nDEZveHkgdGVzdCBDQTBZMBMGByqGSM49AgEGCCqGSM49AwEHA0IABELr0Eqsb1Ll\r\nawR4oybvsWHhzib361Z4U05/JmIbAhZJN1canxQVJ3E18VY3ASQzBdSG6woO+Gmi\r\nT9OqjO85p9YwCgYIKoZIzj0EAwIDSAAwRQIgF6+Ql9nsRgFVj2K0j31F6f0AFoXJ\r\n0JUPjrZYOUBYQx8CIQDcDXI4b3Ajeeycx5csVb+bxXzCeG7tBytHU9u35fb8LQ==\r\n-----END CERTIFICATE-----"
+    },
+    "id": "srv-34"
+   },
+   {
+    "display": {
+     "name": "Sofia TUIC tuned",
+     "exitCountry": "BG"
+    },
+    "tuic": {
+     "address": "bg1.example.com",
+     "port": 443,
+     "uuid": "00000000-0000-4000-8000-000000000009",
+     "password": "fake-password",
+     "heartbeat": 20,
+     "disableSni": true,
+     "udpOverStream": true
+    },
+    "id": "srv-35"
+   },
+   {
+    "display": {
+     "name": "Sofia VMess experiments",
+     "exitCountry": "BG"
+    },
+    "vmess": {
+     "address": "bg2.example.com",
+     "port": 443,
+     "id": "00000000-0000-4000-8000-000000000010",
+     "experiments": "AuthenticatedLength",
+     "stream": {
+      "tls": {
+       "serverName": "bg2.example.com"
+      }
+     }
+    },
+    "id": "srv-36"
+   },
+   {
+    "display": {
+     "name": "Oslo Shadowsocks WS mux",
+     "exitCountry": "NO"
+    },
+    "shadowsocks": {
+     "address": "no1.example.com",
+     "port": 443,
+     "method": "aes-128-gcm",
+     "password": "pw",
+     "uot": true,
+     "uotVersion": 1,
+     "targetStrategy": "UseIPv4",
+     "stream": {
+      "ws": {
+       "path": "/ss"
+      },
+      "tls": {
+       "serverName": "no1.example.com"
+      }
+     },
+     "mux": {
+      "enabled": true,
+      "concurrency": 4
+     }
+    },
+    "id": "srv-37"
+   },
+   {
+    "display": {
+     "name": "Oslo VLESS ForceIP",
+     "exitCountry": "NO"
+    },
+    "vless": {
+     "address": "no2.example.com",
+     "port": 443,
+     "targetStrategy": "ForceIPv6v4",
+     "stream": {
+      "tls": {
+       "serverName": "no2.example.com"
+      }
+     }
+    },
+    "id": "srv-38"
+   },
+   {
+    "display": {
+     "name": "Riga VMess legacy",
+     "exitCountry": "LV"
+    },
+    "vmess": {
+     "address": "lv1.example.com",
+     "port": 443,
+     "id": "11111111-2222-3333-4444-555555555555",
+     "alterId": 4,
+     "stream": {
+      "ws": {
+       "path": "/v"
+      },
+      "tls": {
+       "serverName": "lv1.example.com"
+      }
+     }
+    },
+    "id": "srv-39"
+   },
+   {
+    "display": {
+     "name": "Tailcat DERP",
+     "exitCountry": "DE"
+    },
+    "tailcat": {
+     "serverPublicKey": "BAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ=",
+     "serverDiscoKey": "BQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQUFBQU=",
+     "privateKey": "BgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgYGBgY=",
+     "derpRegion": 900
+    },
+    "id": "srv-40"
+   }
+  ]
+ },
+ "routing": {
+  "domainStrategy": "IPIfNonMatch",
+  "rules": [
+   {
+    "matchers": [
+     {
+      "geosite": "private"
+     },
+     {
+      "geosite": "category-ir"
+     }
+    ],
+    "action": "RULE_ACTION_DIRECT"
+   },
+   {
+    "matchers": [
+     {
+      "geoip": "private"
+     },
+     {
+      "geoip": "ir"
+     }
+    ],
+    "action": "RULE_ACTION_DIRECT"
+   }
+  ]
+ },
+ "dns": {
+  "servers": [
+   {
+    "address": "https://1.1.1.1/dns-query"
+   },
+   {
+    "address": "8.8.8.8",
+    "port": 53,
+    "via": "DNS_VIA_DIRECT",
+    "domains": [
+     {
+      "domain": "example.ir"
+     },
+     {
+      "full_domain": "bank.example"
+     },
+     {
+      "keyword": "intranet"
+     }
+    ],
+    "expectIps": [
+     {
+      "cidr": "10.0.0.0/8"
+     }
+    ],
+    "skipFallback": true,
+    "queryStrategy": "UseIPv4",
+    "timeoutMs": 2000
+   },
+   {
+    "address": "tls://dns.example.net",
+    "domains": [
+     {
+      "regex": "^api\\."
+     }
+    ]
+   }
+  ],
+  "hosts": [
+   {
+    "domain": {
+     "fullDomain": "router.example"
+    },
+    "addresses": [
+     "192.168.1.1"
+    ]
+   },
+   {
+    "domain": {
+     "domain": "alias.example"
+    },
+    "addresses": [
+     "cdn.example.com"
+    ]
+   }
+  ],
+  "queryStrategy": "UseIPv4",
+  "disableCache": true,
+  "disableFallbackIfMatch": true
+ }
+}

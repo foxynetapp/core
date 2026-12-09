@@ -1,0 +1,38 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  NDK_VERSION: 30.0.16248370
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,x86_64-linux-android
+      - run: cargo test --workspace --locked
+      - name: Install NDK
+        run: echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
+      - run: cargo install cargo-ndk --locked
+      - name: Build libfoxy and Kotlin bindings
+        run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" ./.github/scripts/android.sh dist/foxy-core
+      - name: Package
+        run: |
+          cp LICENSE dist/foxy-core/
+          tar -C dist -czf "foxy-core-${GITHUB_REF_NAME}-android.tar.gz" foxy-core
+          sha256sum foxy-core-*.tar.gz > SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""; [[ "$GITHUB_REF_NAME" == *-* ]] && pre="--prerelease"
+          gh release create "$GITHUB_REF_NAME" foxy-core-*.tar.gz SHA256SUMS --title "$GITHUB_REF_NAME" --generate-notes $pre

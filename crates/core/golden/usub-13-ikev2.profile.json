@@ -1,0 +1,1 @@
+{"kind":"ikev2","host":"gb1.example.com","username":"user1","password":"fake-password","ikev2_auth":"eap-mschapv2","remote_id":"gb1.example.com","ppp_auth":"mschapv2"}

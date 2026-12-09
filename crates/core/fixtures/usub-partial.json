@@ -1,0 +1,16 @@
+{
+  "format": "usub",
+  "version": 1,
+  "id": "sub_01JD8ZK3Q4Y7M2N5P6R8T9V0WX",
+  "issuedAt": "1795003600",
+  "lang": "en",
+  "base": "\"s41.b3.a7.l1290.en.json\"",
+  "refreshIntervalSecs": 3600,
+  "limits": {
+    "uploadBytes": "3355443200",
+    "downloadBytes": "49660559360",
+    "totalBytes": "107374182400",
+    "connectedDevices": 1,
+    "allowedDevices": 3
+  }
+}

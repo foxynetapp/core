@@ -1,0 +1,13 @@
+[package]
+name = "foxy-amneziawg"
+description = "AmneziaWG protocol module (WireGuard plus junk/header obfuscation; reads AmneziaWG .conf)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+foxy-module.workspace = true
+foxy-wireguard.workspace = true
+serde.workspace = true
+serde_json.workspace = true

@@ -1,0 +1,251 @@
+{
+  "format": "usub",
+  "version": 1,
+  "id": "sub_01JD8ZK3Q4Y7M2N5P6R8T9V0WX",
+  "issuedAt": "1795000000",
+  "lang": "en",
+  "brand": {
+    "name": "Example VPN",
+    "logo": {
+      "url": "https://sub.example.com/assets/logo.svg",
+      "sha256": "0000000000000000000000000000000000000000000000000000000000000001"
+    },
+    "supportUrl": "https://support.example.com",
+    "websiteUrl": "https://example.com"
+  },
+  "account": {
+    "label": "user4821",
+    "expiresAt": "1798761600",
+    "state": "ACCOUNT_STATE_ACTIVE",
+    "plan": "Pro 100 GB",
+    "panelUrl": "https://my.example.com/account",
+    "renewUrl": "https://my.example.com/renew",
+    "loginUrl": "https://panel.example.com/.well-known/oauth-authorization-server",
+    "backups": ["https://sub2.example.net/s/EXAMPLETOKEN", "https://sub.example.org/s/EXAMPLETOKEN"],
+    "credentials": {
+      "vless": { "id": "00000000-0000-4000-8000-000000000001" },
+      "trojan": { "password": "fake-password" },
+      "hysteria2": { "password": "fake-password" },
+      "openvpn": { "username": "user4821", "password": "fake-password" },
+      "ikev2": { "username": "user4821", "password": "fake-password" },
+      "socks": { "username": "user4821", "password": "fake-password" },
+      "naive": { "username": "user4821", "password": "fake-password" },
+      "openconnect": { "username": "user4821", "password": "fake-password" }
+    }
+  },
+  "limits": {
+    "uploadBytes": "3221225472",
+    "downloadBytes": "48318382080",
+    "totalBytes": "107374182400",
+    "connectedDevices": 2,
+    "allowedDevices": 3
+  },
+  "refreshIntervalSecs": 3600,
+  "announcement": {
+    "id": "2026-12-maint",
+    "level": "ANNOUNCEMENT_LEVEL_WARNING",
+    "endsAt": "1796180400",
+    "title": "Maintenance on 3 December",
+    "text": "Frankfurt servers restart between 02:00 and 03:00 UTC. Use Amsterdam meanwhile.",
+    "buttons": [{ "label": "Status page", "url": "https://status.example.com" }]
+  },
+  "signing": { "keys": ["RkFLRS1FRDI1NTE5LVBVQkxJQy1LRVktMzItQllURVM="] },
+  "servers": { "items": [
+    {
+      "id": "de-fra-1",
+      "display": {
+        "name": "Frankfurt 1",
+        "tags": ["streaming"],
+        "exitCountry": "DE",
+        "city": "Frankfurt",
+        "status": "STATUS_RECOMMENDED"
+      },
+      "vless": {
+        "address": "de1.cdn.example.net",
+        "port": 443,
+        "stream": {
+          "xhttp": {
+            "path": "/api/v2/stream",
+            "mode": "auto",
+            "xPaddingBytes": "100-1000",
+            "xmux": { "maxConcurrency": "16-32", "hMaxReusableSecs": "1800-3000" }
+          },
+          "reality": {
+            "serverName": "www.example.org",
+            "fingerprint": "chrome",
+            "publicKey": "RkFLRS1SRUFMSVRZLVBVQkxJQy1LRVktMzItQllURVM",
+            "shortId": "0123456789abcdef"
+          }
+        }
+      }
+    },
+    {
+      "id": "de-fra-relay",
+      "display": {
+        "name": "Frankfurt via Tehran",
+        "description": "Domestic relay, counts double",
+        "exitCountry": "DE",
+        "entryCountry": "IR",
+        "trafficMultiplier": 2,
+        "status": "STATUS_MAINTENANCE",
+        "statusMessage": "Back at 03:00 UTC",
+        "statusUntil": "1796180400"
+      },
+      "trojan": {
+        "address": "relay1.example.net",
+        "port": 443,
+        "stream": {
+          "grpc": { "serviceName": "grpc-1a2b3c" },
+          "tls": { "serverName": "relay1.example.net", "alpn": ["h2"], "fingerprint": "chrome" },
+          "sockopt": { "fragment": { "packets": "tlshello", "length": "100-200", "interval": "10-20" } }
+        },
+        "mux": { "enabled": true, "concurrency": 8 }
+      }
+    },
+    {
+      "id": "nl-ams-hy2",
+      "display": { "name": "Amsterdam UDP", "tags": ["gaming"], "exitCountry": "NL" },
+      "hysteria2": {
+        "address": "nl1.cdn.example.net",
+        "port": 443,
+        "hopPorts": ["20000-30000"],
+        "sni": "nl1.cdn.example.net",
+        "obfs": "salamander",
+        "obfsPassword": "fake-obfs"
+      }
+    },
+    {
+      "id": "fi-hel-wg",
+      "display": { "name": "Helsinki WireGuard", "exitCountry": "FI" },
+      "wireguard": {
+        "privateKey": "RkFLRS1XRy1QUklWQVRFLUtFWS0zMi1CWVRFUy0wMDA=",
+        "addresses": ["10.66.12.34/32"],
+        "dns": ["10.66.0.1"],
+        "mtu": 1280,
+        "peers": [
+          {
+            "publicKey": "RkFLRS1XRy1QVUJMSUMtS0VZLTMyLUJZVEVTLTAwMDA=",
+            "address": "fi1.cdn.example.net",
+            "port": 51820,
+            "allowedIps": ["0.0.0.0/0", "::/0"],
+            "persistentKeepalive": 25
+          }
+        ]
+      }
+    },
+    {
+      "id": "fr-par-ovpn",
+      "display": { "name": "Paris OpenVPN", "exitCountry": "FR", "status": "STATUS_DEPRECATED", "statusMessage": "Removed on 1 January" },
+      "openvpn": {
+        "caPem": "-----BEGIN CERTIFICATE-----\nFAKE\n-----END CERTIFICATE-----\n",
+        "remotes": [
+          { "address": "fr1.cdn.example.net", "port": 1194, "proto": "udp" },
+          { "address": "fr1.cdn.example.net", "port": 443, "proto": "tcp" }
+        ],
+        "dataCiphers": ["AES-256-GCM", "CHACHA20-POLY1305"],
+        "auth": "SHA256",
+        "remoteCertTls": true
+      }
+    },
+    {
+      "id": "gb-lon-ikev2",
+      "display": { "name": "London IKEv2", "exitCountry": "GB" },
+      "ikev2": { "address": "gb1.cdn.example.net", "remoteId": "gb1.cdn.example.net", "auth": "IKEV2_AUTH_EAP_MSCHAPV2" }
+    },
+    {
+      "id": "us-nyc-socks",
+      "display": { "name": "New York SOCKS5", "exitCountry": "US", "tags": ["proxy"] },
+      "socks": { "address": "us1.cdn.example.net", "port": 1080, "udp": true }
+    },
+    {
+      "id": "us-nyc-https",
+      "display": { "name": "New York HTTPS proxy", "exitCountry": "US", "tags": ["proxy"] },
+      "http": {
+        "address": "us1.cdn.example.net",
+        "port": 443,
+        "username": "user4821",
+        "password": "fake-password",
+        "tls": { "serverName": "us1.cdn.example.net" }
+      }
+    },
+    {
+      "id": "jp-tyo-ss-stls",
+      "display": { "name": "Tokyo Shadowsocks over ShadowTLS", "exitCountry": "JP" },
+      "shadowsocks": {
+        "address": "jp1.cdn.example.net",
+        "port": 443,
+        "method": "2022-blake3-aes-128-gcm",
+        "password": "RkFLRS1TUy0yMDIyLUtFWQ==",
+        "shadowTls": { "version": 3, "password": "fake-password", "tls": { "serverName": "www.example.org" } }
+      }
+    },
+    {
+      "id": "sg-sin-naive",
+      "display": { "name": "Singapore NaiveProxy", "exitCountry": "SG" },
+      "naive": { "address": "sg1.cdn.example.net", "tls": { "serverName": "sg1.cdn.example.net" } }
+    },
+    {
+      "id": "ca-tor-ssh",
+      "display": { "name": "Toronto SSH", "exitCountry": "CA", "tags": ["fallback"] },
+      "ssh": {
+        "address": "ca1.cdn.example.net",
+        "username": "user4821",
+        "password": "fake-password",
+        "hostKeys": ["ssh-ed25519 RkFLRS1TU0gtSE9TVC1LRVktMzItQllURVMtMDAwMDA="]
+      }
+    },
+    {
+      "id": "de-fra-ocserv",
+      "display": { "name": "Frankfurt OpenConnect", "exitCountry": "DE" },
+      "openconnect": { "address": "vpn.example.net", "peerFingerprints": ["sha256:RkFLRS1GSU5HRVJQUklOVA=="] }
+    },
+    {
+      "id": "warp-masque",
+      "display": { "name": "WARP over MASQUE", "tags": ["warp"] },
+      "masque": {
+        "address": "192.0.2.20",
+        "port": 443,
+        "tls": { "serverName": "masque.example.net" },
+        "warp": {
+          "privateKey": "RkFLRS1QMjU2LVBSSVZBVEUtS0VZ",
+          "addresses": ["172.16.0.2/32", "2001:db8::2/128"]
+        }
+      }
+    },
+    {
+      "id": "bal-eu",
+      "display": { "name": "Europe (failover)", "exitCountry": "DE" },
+      "balancer": {
+        "strategy": "BALANCER_STRATEGY_FAILOVER",
+        "memberIds": ["de-fra-1", "nl-ams-hy2", "fi-hel-wg"]
+      }
+    },
+    {
+      "id": "bal-fast",
+      "display": { "name": "Fastest", "tags": ["auto"], "status": "STATUS_RECOMMENDED" },
+      "balancer": {
+        "strategy": "BALANCER_STRATEGY_LOWEST_LATENCY",
+        "memberIds": ["de-fra-1", "nl-ams-hy2", "fi-hel-wg", "gb-lon-ikev2"],
+        "healthCheck": { "intervalSecs": 300, "toleranceMs": 50 }
+      }
+    }
+  ] },
+  "routing": {
+    "domainStrategy": "IPIfNonMatch",
+    "rules": [{ "matchers": [{ "geosite": "private" }, { "geoip": "private" }], "action": "RULE_ACTION_DIRECT" }]
+  },
+  "dns": {
+    "servers": [
+      { "address": "https://cloudflare-dns.com/dns-query" },
+      {
+        "address": "8.8.8.8",
+        "via": "DNS_VIA_DIRECT",
+        "domains": [{ "geosite": "ir" }],
+        "expectIps": [{ "geoip": "ir" }],
+        "skipFallback": true
+      }
+    ],
+    "hosts": [{ "domain": { "fullDomain": "panel.example.com" }, "addresses": ["192.0.2.10"] }],
+    "queryStrategy": "UseIPv4"
+  }
+}

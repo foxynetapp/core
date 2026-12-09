@@ -1,0 +1,78 @@
+[package]
+name = "foxy-core"
+description = "Foxy VPN client core: model, storage, parsing, validation, settings resolution, config generation and session logic. Pure: no network I/O, no OS calls, no clock."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[features]
+default = ["vless", "vmess", "trojan", "shadowsocks", "hysteria2", "tuic", "wireguard", "amneziawg", "openvpn", "ikev2", "l2tp", "sstp", "pptp", "socks", "http", "anytls", "hysteria", "ssh", "snell", "naive", "masque", "openconnect", "tailscale", "tailcat"]
+vless = ["dep:foxy-vless"]
+wireguard = ["dep:foxy-wireguard"]
+trojan = ["dep:foxy-trojan"]
+vmess = ["dep:foxy-vmess"]
+shadowsocks = ["dep:foxy-shadowsocks"]
+hysteria2 = ["dep:foxy-hysteria2"]
+tuic = ["dep:foxy-tuic"]
+openvpn = ["dep:foxy-openvpn"]
+amneziawg = ["dep:foxy-amneziawg"]
+ikev2 = ["dep:foxy-ikev2"]
+l2tp = ["dep:foxy-l2tp"]
+sstp = ["dep:foxy-sstp"]
+pptp = ["dep:foxy-pptp"]
+tailcat = ["dep:foxy-tailcat"]
+tailscale = ["dep:foxy-tailscale"]
+openconnect = ["dep:foxy-openconnect"]
+masque = ["dep:foxy-masque"]
+naive = ["dep:foxy-naive"]
+snell = ["dep:foxy-snell"]
+ssh = ["dep:foxy-ssh"]
+hysteria = ["dep:foxy-hysteria"]
+anytls = ["dep:foxy-anytls"]
+http = ["dep:foxy-http"]
+socks = ["dep:foxy-socks"]
+
+[dependencies]
+foxy-module.workspace = true
+foxy-vless = { workspace = true, optional = true }
+foxy-wireguard = { workspace = true, optional = true }
+foxy-trojan = { workspace = true, optional = true }
+foxy-vmess = { workspace = true, optional = true }
+foxy-shadowsocks = { workspace = true, optional = true }
+foxy-hysteria2 = { workspace = true, optional = true }
+foxy-tuic = { workspace = true, optional = true }
+foxy-openvpn = { workspace = true, optional = true }
+foxy-amneziawg = { workspace = true, optional = true }
+foxy-ikev2 = { workspace = true, optional = true }
+foxy-l2tp = { workspace = true, optional = true }
+foxy-sstp = { workspace = true, optional = true }
+foxy-pptp = { workspace = true, optional = true }
+foxy-tailcat = { workspace = true, optional = true }
+foxy-tailscale = { workspace = true, optional = true }
+foxy-openconnect = { workspace = true, optional = true }
+foxy-masque = { workspace = true, optional = true }
+foxy-naive = { workspace = true, optional = true }
+foxy-snell = { workspace = true, optional = true }
+foxy-ssh = { workspace = true, optional = true }
+foxy-hysteria = { workspace = true, optional = true }
+foxy-anytls = { workspace = true, optional = true }
+foxy-http = { workspace = true, optional = true }
+foxy-socks = { workspace = true, optional = true }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+base64.workspace = true
+percent-encoding.workspace = true
+rusqlite = { version = "0.37", features = ["bundled"] }
+sha2 = "0.10"
+# share::receive: the 8-digit code is a SPAKE2 password (it never crosses the network); the text is sealed with
+# the agreed key. No getrandom: the shell hands core its random bytes (core stays I/O-free).
+spake2 = { version = "0.4", default-features = false }
+rand_core_06 = { package = "rand_core", version = "0.6", default-features = false }
+chacha20poly1305 = { version = "0.10", default-features = false, features = ["alloc"] }
+ed25519-dalek = "2"
+flate2 = "1"
+
+[dev-dependencies]
+postcard = { version = "1", features = ["use-std"] }

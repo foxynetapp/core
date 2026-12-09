@@ -1,0 +1,1527 @@
+// Universal Subscription (USUB), version 1 (draft).
+// SPDX-License-Identifier: MIT
+//
+// An open, client-neutral VPN subscription format. This file is the single source of truth for the data model;
+// its comments are normative. A body is one `Subscription` message in either encoding:
+//   application/vnd.usub.v1+protobuf   binary protobuf
+//   application/vnd.usub.v1+json       proto3 canonical JSON mapping of the same message
+// SPEC.md (https://github.com/foxynetapp/usub) covers negotiation, partial updates, signing, limits and client behaviour. DEFAULTS.md collects the value
+// a client assumes for every field that is absent.
+//
+// Rules for everyone who edits this file:
+//   - Never change or reuse a field number or a field name (numbers are the binary contract, names the JSON one).
+//   - Only add: new optional fields, new messages, new enum values, new oneof members.
+//   - A removed field's number AND name go into `reserved`.
+//   - Field numbers 1000-1999 of every message are for vendor-private fields. The standard never allocates them.
+//     Private JSON keys start with "x" + vendor name (e.g. "xAcmeNote"). Clients ignore what they don't know.
+//   - Every field is optional on the wire. "Required" in a comment means: a body without it is invalid (subscription
+//     level) or the entry is skipped with a note (server level).
+//   - Zero value = "not set" unless a comment says otherwise. `optional` is used where zero is a real value.
+//   - "Default" in a comment is the value a client assumes when the field is not set. "Engine default" means the
+//     client passes nothing and lets the protocol implementation use its own value.
+//   - Open-ended engine vocabularies (ciphers, fingerprints, congestion control…) are strings, not enums, so a new
+//     engine value never needs a schema change. Enums are only for things the client's UI branches on.
+//   - Times are Unix seconds (UTC). Sizes are bytes. Countries are ISO 3166-1 alpha-2, upper case.
+//   - PEM fields hold the PEM text. Key fields hold what the engine's own format holds (base64, hex), as text.
+
+syntax = "proto3";
+
+package usub.v1;
+
+// ───────────────────────────── Envelope ─────────────────────────────
+
+// A body is either FULL (the request had no usable USUB-Base) or PARTIAL (built against the state the client
+// named in USUB-Base). The rule is the same for both: the scalars (fields 1-7 and 12) are always sent; every SECTION
+// (fields 10, 11, 14, 16, 17, 20, 30, 31: all of message type, so presence is on the wire in both encodings) is
+// either absent = unchanged from the client's state, or present = replaces that whole section. A present but empty
+// section clears it. For a full body the client's state is empty, so a full body carries every non-empty section.
+// See SPEC.md, "Updates".
+message Subscription {
+  // Required. Always "usub". Written first, so a binary body starts with the 6 bytes 0A 04 "usub" and a JSON
+  // body has "format":"usub": both can be sniffed.
+  string format = 1;
+  // Required. Major version of the standard. This file is 1. A client that sees a higher major keeps its old data.
+  uint32 version = 2;
+  // Informational minor revision of the standard the emitter was written against. Clients never branch on it.
+  uint32 revision = 3;
+  // Stable opaque id of this subscription (one user's subscription at this provider). Required when the body
+  // is signed: the client pins it next to the key, and rejects a signed body that carries another id.
+  string id = 4;
+  // When the panel produced this body. Required when signed (replay protection: must not go backwards).
+  uint64 issued_at = 5;
+  // BCP 47 tag of the human-readable strings in this body ("fa", "en"): the language the panel chose from the
+  // request's Accept-Language (same value as the Content-Language response header). A body is single-language;
+  // there are no per-language fields anywhere. Used for text direction.
+  string lang = 6;
+  // The USUB-Base request value this body was built against. Empty = full body. Non-empty = partial body; the
+  // client rejects it unless it equals the value it sent. Inside the signed bytes, so a signed partial body
+  // cannot be applied to another state.
+  string base = 7;
+
+  Brand brand = 10;
+  // The stable per-user part: plan, expiry, state, own links, default credentials. Changes rarely.
+  Account account = 11;
+  // How often the client should refresh. Default 43200 (12 h). Clamped by the client to [600, 604800]
+  // (10 min to 7 days). A user's own interval setting wins. A scalar: sent in every body, partial ones included.
+  uint32 refresh_interval_secs = 12;
+  // At most one at a time.
+  Announcement announcement = 14;
+  Signing signing = 16;
+  // The volatile per-user part: traffic used and the allowances it counts against. Changes on most refreshes,
+  // so it is its own small section.
+  Limits limits = 17;
+
+  // Balancers (failover / load-balancing over other servers) are servers too.
+  Servers servers = 20;
+
+  // Provider routing and DNS: the subscription's provider layer. The user's own settings always win.
+  Routing routing = 30;
+  Dns dns = 31;
+
+  reserved 1000 to 1999;  // vendor-private
+}
+
+// The server list is wrapped so that "absent" (unchanged) and "present, empty" (cleared) differ on the wire: a
+// bare repeated field has no presence. It always arrives whole.
+message Servers {
+  // Display order is list order.
+  repeated Server items = 1;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Provider metadata ─────────────────────────────
+
+message Brand {
+  // Provider name shown with the subscription. Plain text. At most 64 characters. Default: the URL's host.
+  string name = 1;
+  Logo logo = 2;
+  // Optional variant for dark theme. Default: logo.
+  Logo logo_dark = 3;
+  // Provider-wide pages, the same for every user. https only (mailto: also allowed for support_url), at most 2048
+  // characters, opened only when the user clicks; the client shows the host.
+  string support_url = 4;
+  // The provider's public website.
+  string website_url = 5;
+  reserved 1000 to 1999;
+}
+
+// A provider picture, fetched by URL. The client fetches it only as part of a subscription refresh (the same
+// moment, never on its own, never when it is displayed) and only when `sha256` differs from the cached file.
+// When no logo is declared, or it fails any check, the client falls back to /favicon.ico on the subscription
+// URL's origin (also fetched during a refresh only; ICO or PNG, largest image up to 256x256, at most 64 KiB).
+message Logo {
+  // Required. https only, and on exactly the subscription URL's host (no subdomain or sibling-domain matching);
+  // a URL on any other host is ignored. Fetched without cookies or Referer, redirects not followed.
+  string url = 1;
+  // Required. Hex SHA-256 of the file: the cache key and the integrity check. A file with another hash is dropped.
+  string sha256 = 2;
+  // The file: PNG (at most 512x512 px) or SVG (sanitised by the client: static shapes only; no scripts, no
+  // external references, no <foreignObject>, no animation). At most 64 KiB. Detected from the bytes.
+  reserved 1000 to 1999;
+}
+
+// The stable per-user section. Everything here changes rarely (renewal, plan change, key rotation, a move), so a
+// panel can version it apart from Limits.
+message Account {
+  // The subscriber's label at the provider (username, plan label). Display only.
+  string label = 1;
+  // 0 = never expires.
+  uint64 expires_at = 2;
+  // Default ACCOUNT_STATE_ACTIVE.
+  AccountState state = 3;
+  // Short plain-text reason for a non-active state ("Traffic used up").
+  string message = 4;
+  // Plan name ("Pro 100 GB"). Display only.
+  string plan = 5;
+  // Default client credentials, one field per protocol (see Credentials).
+  Credentials credentials = 7;
+
+  // This user's pages: https only, at most 2048 characters, opened only when the user clicks; the client shows
+  // the host.
+  // The subscriber's own page at the provider (legacy header: profile-web-page-url).
+  string panel_url = 6;
+  // Where to renew or buy more.
+  string renew_url = 8;
+
+  // Where this subscription lives. https only. Honoured ONLY from a body signed by the pinned key; in an unsigned
+  // body these two are ignored completely: not applied, not stored, not shown.
+  // The subscription has moved for good: replace the stored URL with this one.
+  string moved_to = 9;
+  // Mirrors that serve the same subscription, tried in order when the main URL fails. At most 4. Replaced
+  // whenever a signed body carries this section (an empty list clears it).
+  repeated string backups = 10;
+  // Where this account logs in again: a login URL, which is the URL of the provider's OAuth 2.0 authorization
+  // server metadata (RFC 8414; SPEC.md, "Login"). https only, at most 2048 characters. Like moved_to it is
+  // honoured ONLY from a body signed by the pinned key, where it replaces the login URL the client stored for this
+  // subscription. This field is the only one that changes the login URL; moved_to leaves it as it is.
+  string login_url = 11;
+  reserved 1000 to 1999;
+}
+
+// The volatile per-user section: what is used and what it counts against. Display only: the panel does the
+// accounting and enforcement; a client MUST NOT enforce a limit. Every limit here, now or added later, must never
+// need the client to identify itself or its device (no device ids, ever; see SPEC.md, non-goals).
+message Limits {
+  // Traffic used in the current period.
+  uint64 upload_bytes = 1;
+  uint64 download_bytes = 2;
+  // Combined allowance (upload + download). 0 = unlimited.
+  uint64 total_bytes = 3;
+  // Separate per-direction allowances, for providers that meter them apart. 0 = not metered apart.
+  uint64 upload_limit_bytes = 4;
+  uint64 download_limit_bytes = 5;
+  // When the used counters go back to zero. 0 = no reset.
+  uint64 traffic_resets_at = 6;
+  // Concurrent devices: how many are connected now, as the panel counts them (sessions, source addresses: its
+  // own business, from what it sees on its servers), and how many are allowed at once. 0 allowed = unlimited.
+  // Display only; the client sends nothing that identifies a device.
+  uint32 connected_devices = 7;
+  uint32 allowed_devices = 8;
+  reserved 1000 to 1999;
+}
+
+enum AccountState {
+  ACCOUNT_STATE_UNSPECIFIED = 0;  // treat as active
+  ACCOUNT_STATE_ACTIVE = 1;
+  ACCOUNT_STATE_EXPIRED = 2;
+  ACCOUNT_STATE_LIMITED = 3;   // traffic used up
+  ACCOUNT_STATE_DISABLED = 4;  // switched off by the provider
+}
+
+// Text is in the body's single language (`Subscription.lang`).
+message Announcement {
+  // Required. Dismissal is remembered by id: a dismissed id stays dismissed, a new id shows again.
+  // At most 64 characters.
+  string id = 1;
+  AnnouncementLevel level = 2;
+  // Show only inside this window. 0 = open-ended.
+  uint64 starts_at = 3;
+  uint64 ends_at = 4;
+  // Required. Plain text. At most 80 characters.
+  string title = 5;
+  // Plain text, newlines allowed. No HTML or Markdown. At most 500 characters.
+  string text = 6;
+  // At most 2 buttons.
+  repeated Button buttons = 7;
+  reserved 1000 to 1999;
+}
+
+enum AnnouncementLevel {
+  ANNOUNCEMENT_LEVEL_UNSPECIFIED = 0;  // info
+  ANNOUNCEMENT_LEVEL_INFO = 1;         // shown with the subscription
+  ANNOUNCEMENT_LEVEL_WARNING = 2;      // shown with the subscription, as a warning
+  ANNOUNCEMENT_LEVEL_CRITICAL = 3;     // also a banner on the client's main view; still dismissible; MUST NOT be modal
+}
+
+// A button only opens a web page. No app actions, no deep links.
+message Button {
+  // Plain text. At most 24 characters.
+  string label = 1;
+  // https only. The client asks before opening and shows the host.
+  string url = 2;
+  reserved 1000 to 1999;
+}
+
+message Signing {
+  // The complete set of Ed25519 public keys (32 bytes each) the client must pin from now on. At most 4.
+  // First import: trust on first use. Later: accepted only from a body signed by an already pinned key
+  // (rotation: the old key signs the body that lists the new one). There is no recovery key: a body signed by
+  // an unknown key is a "provider key changed" error, like an SSH host-key change.
+  repeated bytes keys = 1;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Servers ─────────────────────────────
+
+// What the list row shows, for every server (a balancer included).
+message Display {
+  // Required. Plain text, at most 128 characters. No need to put a flag emoji in it: use the country fields.
+  string name = 1;
+  // One short line under the name. At most 64 characters.
+  string description = 2;
+  // Free-form labels ("streaming", "p2p", "gaming"). At most 8, each at most 24 characters.
+  repeated string tags = 3;
+  // Where traffic leaves (the flag shown).
+  string exit_country = 4;
+  // Where the client connects first, when different from the exit (relay / entry flag). Default: exit_country.
+  string entry_country = 5;
+  // Optional city of the exit. Plain text.
+  string city = 6;
+  // Usage multiplier (1 GB used counts as N GB). Display only: a label, sortable and filterable. The panel does
+  // the accounting; a client MUST NOT estimate usage from it. Default 1. Range 0 to 100.
+  optional double traffic_multiplier = 7;
+  Status status = 8;
+  // Short plain-text reason ("Back at 14:00 UTC"). At most 80 characters.
+  string status_message = 9;
+  // When the status is expected to end. 0 = unknown. Display only: the client does not flip the status itself.
+  uint64 status_until = 10;
+  reserved 1000 to 1999;
+}
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;   // normal, no label
+  STATUS_RECOMMENDED = 1;   // preferred by automatic selection when latencies are close
+  STATUS_DEPRECATED = 2;    // going away; automatic selection uses it only when nothing else works
+  STATUS_MAINTENANCE = 3;   // skipped by automatic selection and balancers; the user can still connect by hand
+}
+
+message Server {
+  // Required. Stable across refreshes (it keeps the user's selection, latency history and balancer membership).
+  // 1 to 64 characters of [A-Za-z0-9._-]. Unique in the body.
+  string id = 1;
+  Display display = 2;
+  // Feature tokens the client MUST understand to use this server ("xray.finalmask"). A client that does not know
+  // one shows the server as "needs a newer app" instead of connecting with a wrong config. See SPEC.md, registry.
+  repeated string requires = 4;
+
+  // Required: exactly one. An unknown member (added in a later revision) = "needs a newer app".
+  oneof config {
+    // Not a protocol: a server that only chooses among other servers of this body.
+    Balancer balancer = 20;
+
+    Vless vless = 21;
+    Vmess vmess = 22;
+    Trojan trojan = 23;
+    Shadowsocks shadowsocks = 24;
+    Hysteria2 hysteria2 = 25;
+    Tuic tuic = 26;
+    WireGuard wireguard = 27;
+    AmneziaWg amneziawg = 28;
+    OpenVpn openvpn = 29;
+    Ikev2 ikev2 = 30;
+    L2tp l2tp = 31;
+    Sstp sstp = 32;
+    Pptp pptp = 33;
+    Socks socks = 34;
+    Http http = 35;
+    Snell snell = 36;
+    Naive naive = 37;
+    Ssh ssh = 38;
+    AnyTls anytls = 39;
+    Hysteria hysteria = 40;
+    OpenConnect openconnect = 41;
+    Tailscale tailscale = 42;
+    Tor tor = 43;
+    Masque masque = 44;
+    Tailcat tailcat = 45;
+    // 46-99: future protocols and non-protocol kinds.
+  }
+  reserved 1000 to 1999;
+}
+
+// A server that balances or fails over across other servers of the same body, in place of a protocol config.
+// It is an ordinary row in the server list (id, Display with tags, flags, multiplier and status) and is connected
+// like any server. Provider-defined: like every subscription server it cannot be edited, only duplicated.
+message Balancer {
+  // Required. There is no default: unset is "needs a newer app".
+  BalancerStrategy strategy = 1;
+  // Required. Ids of other servers in the subscription, in order (the order is the failover order). 2 to 64.
+  // A member must not be a balancer (no nesting). Ids that are unknown, duplicated, or name a balancer are
+  // dropped with a note. Members remain normal rows of their own.
+  repeated string member_ids = 2;
+  // Unset = every HealthCheck default.
+  HealthCheck health_check = 3;
+  reserved 1000 to 1999;
+}
+
+// A balancer is unusable (the row stays, greyed, with the reason) when its strategy is unknown to the client or
+// when no member is usable. Members in STATUS_MAINTENANCE, and members the client cannot run, are skipped.
+enum BalancerStrategy {
+  BALANCER_STRATEGY_UNSPECIFIED = 0;  // unset, or a strategy from a newer revision: "needs a newer app"
+  // Use the first healthy member; when it fails or drops, move to the next. Works across protocols.
+  BALANCER_STRATEGY_FAILOVER = 1;
+  // Use the healthy member with the lowest latency; re-evaluated at every health check. Works across protocols.
+  BALANCER_STRATEGY_LOWEST_LATENCY = 2;
+  // Per-connection spreading over the healthy members. It runs inside one engine, so all usable members must run
+  // in one engine that balances per connection. Otherwise the client uses LOWEST_LATENCY and shows a note on the
+  // balancer.
+  BALANCER_STRATEGY_ROUND_ROBIN = 3;
+  BALANCER_STRATEGY_RANDOM = 4;
+}
+
+// How a balancer checks its members. Every field is optional; an unset field takes its default. A client may let
+// the user override these for all balancers.
+message HealthCheck {
+  // https or http URL requested through the member's tunnel (any 2xx counts as success).
+  // Default: the client's own latency-test URL, which the user can set.
+  string url = 1;
+  // Seconds between checks. Default 300. Clamped to [30, 3600].
+  uint32 interval_secs = 2;
+  // Milliseconds before a check counts as failed. Default 5000. Clamped to [1000, 30000].
+  uint32 timeout_ms = 3;
+  // LOWEST_LATENCY: switch only when another member is faster by more than this many milliseconds. Default 50.
+  // Clamped to [0, 1000].
+  uint32 tolerance_ms = 4;
+  // Failed checks in a row before a member counts as down. Default 2. Clamped to [1, 10].
+  uint32 max_failures = 5;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Default credentials ─────────────────────────────
+
+// The user's default client credentials: at most one per protocol, by construction (one field each). Servers of
+// a protocol that carry none of its fields take all of them from here; a server that sets any of them uses its
+// own and ignores the default (whole set, never field by field: a username from one set with a password from
+// another, or a WireGuard key with another key's addresses, is never right). Server-identity material (CA,
+// server keys, IPsec machine PSK or certificate) is not a client credential and always sits in the server.
+// Part of the Account section. A protocol added in a later revision is a new field, ignored by older clients.
+// Balancers take nothing from here.
+// Field names are the server config's own, so a default reads like the fields it fills.
+message Credentials {
+  // Numbers match Server.config. 46-99: future protocols. Tor has no client credential.
+  IdCredential vless = 21;
+  IdCredential vmess = 22;
+  PasswordCredential trojan = 23;
+  PasswordCredential shadowsocks = 24;
+  PasswordCredential hysteria2 = 25;
+  TuicCredential tuic = 26;
+  WireGuardCredential wireguard = 27;
+  // Fills AmneziaWg.wireguard.
+  WireGuardCredential amneziawg = 28;
+  OpenVpnCredential openvpn = 29;
+  Ikev2Credential ikev2 = 30;
+  UserPasswordCredential l2tp = 31;
+  UserPasswordCredential sstp = 32;
+  UserPasswordCredential pptp = 33;
+  UserPasswordCredential socks = 34;
+  UserPasswordCredential http = 35;
+  SnellCredential snell = 36;
+  UserPasswordCredential naive = 37;
+  SshCredential ssh = 38;
+  PasswordCredential anytls = 39;
+  PasswordCredential hysteria = 40;
+  OpenConnectCredential openconnect = 41;
+  TailscaleCredential tailscale = 42;
+  UserPasswordCredential masque = 44;
+  TailcatCredential tailcat = 45;
+  reserved 1000 to 1999;
+}
+
+message TailcatCredential {
+  string private_key = 1;
+  reserved 1000 to 1999;
+}
+
+message SnellCredential {
+  string psk = 1;
+  string userkey = 2;
+  reserved 1000 to 1999;
+}
+
+message SshCredential {
+  string username = 1;
+  string password = 2;
+  string private_key = 3;
+  string private_key_passphrase = 4;
+  reserved 1000 to 1999;
+}
+
+message OpenConnectCredential {
+  string username = 1;
+  string password = 2;
+  string cert_pem = 3;
+  string key_pem = 4;
+  string key_password = 5;
+  OpenConnectToken token = 6;
+  reserved 1000 to 1999;
+}
+
+message TailscaleCredential {
+  string auth_key = 1;
+  reserved 1000 to 1999;
+}
+
+// VLESS / VMess user id: a UUID, or any string of 1-30 bytes (Xray maps a non-UUID string to a UUID).
+message IdCredential {
+  string id = 1;
+  reserved 1000 to 1999;
+}
+
+// Trojan password, Shadowsocks password or key, Hysteria2 and Hysteria auth string, AnyTLS password.
+message PasswordCredential {
+  string password = 1;
+  reserved 1000 to 1999;
+}
+
+message TuicCredential {
+  string uuid = 1;
+  string password = 2;
+  reserved 1000 to 1999;
+}
+
+message WireGuardCredential {
+  string private_key = 1;
+  repeated string addresses = 2;
+  reserved 1000 to 1999;
+}
+
+// ca_pem is not part of it: the server's CA belongs to the server.
+message OpenVpnCredential {
+  string username = 1;
+  string password = 2;
+  string cert_pem = 3;
+  string key_pem = 4;
+  string key_password = 5;
+  bytes pkcs12 = 6;
+  string pkcs12_password = 7;
+  reserved 1000 to 1999;
+}
+
+// psk is here because for IKEV2_AUTH_PSK it is the client's credential. ca_pem stays in the server.
+message Ikev2Credential {
+  string local_id = 1;
+  string username = 2;
+  string password = 3;
+  string cert_pem = 4;
+  string key_pem = 5;
+  string psk = 6;
+  reserved 1000 to 1999;
+}
+
+// L2TP, SSTP, PPTP, SOCKS, HTTP, NaiveProxy and MASQUE. L2TP's IPsec PSK or machine certificate is server-level
+// and stays in the server.
+message UserPasswordCredential {
+  string username = 1;
+  string password = 2;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Xray family ─────────────────────────────
+// Field meanings are Xray-core's; names follow Xray JSON in snake_case.
+
+message Vless {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // A UUID, or any string of 1-30 bytes (Xray maps it to a UUID). Required here or from the default credential.
+  string id = 3;
+  // "" (none, the default) or "xtls-rprx-vision" (and "xtls-rprx-vision-udp443").
+  string flow = 4;
+  // "none" (default when empty) or a VLESS Encryption string (ML-KEM-768).
+  string encryption = 5;
+  XrayStream stream = 6;
+  XrayMux mux = 7;
+  // How destinations are handed to the server: Xray outbound `targetStrategy`. "AsIs" (the default) sends host
+  // names; "UseIP", "UseIPv4", "UseIPv6", "UseIPv4v6", "UseIPv6v4" resolve on the client and send IP addresses;
+  // "ForceIP…" do the same and fail when resolution fails.
+  string target_strategy = 8;
+  reserved 1000 to 1999;
+}
+
+message Vmess {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // As Vless.id.
+  string id = 3;
+  // "auto" (default when empty), "aes-128-gcm", "chacha20-poly1305", "none", "zero".
+  string security = 4;
+  // Legacy MD5 header. Default 0 (AEAD), right for every current server.
+  uint32 alter_id = 5;
+  // VMess experiments, e.g. "AuthenticatedLength|NoTerminationSignal".
+  string experiments = 6;
+  XrayStream stream = 7;
+  XrayMux mux = 8;
+  // As Vless.target_strategy.
+  string target_strategy = 9;
+  reserved 1000 to 1999;
+}
+
+message Trojan {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // Required here or from the default credential.
+  string password = 3;
+  XrayStream stream = 4;
+  XrayMux mux = 5;
+  // As Vless.target_strategy.
+  string target_strategy = 6;
+  reserved 1000 to 1999;
+}
+
+message Shadowsocks {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // Required. "2022-blake3-aes-128-gcm", "2022-blake3-aes-256-gcm", "2022-blake3-chacha20-poly1305",
+  // "aes-128-gcm", "aes-256-gcm", "chacha20-ietf-poly1305", "xchacha20-ietf-poly1305", "none".
+  string method = 3;
+  // Required here or from the default credential. For 2022 methods: the base64 key, "serverKey:userKey" for
+  // multi-user.
+  string password = 4;
+  // UDP over TCP.
+  bool uot = 5;
+  // 1 or 2. Default 2.
+  uint32 uot_version = 6;
+  XrayStream stream = 7;
+  XrayMux mux = 8;
+  // As Vless.target_strategy.
+  string target_strategy = 9;
+  // Set = the connection is carried by ShadowTLS: `address` and `port` are the ShadowTLS server's. Excludes
+  // `stream`: a server with both is skipped with a note.
+  ShadowTls shadow_tls = 10;
+  // SIP003 plugins are not modelled (they are external programs, not configuration).
+  reserved 1000 to 1999;
+}
+
+message XrayStream {
+  // None set = raw TCP.
+  oneof transport {
+    RawTransport raw = 1;
+    WsTransport ws = 2;
+    GrpcTransport grpc = 3;
+    HttpUpgradeTransport httpupgrade = 4;
+    XhttpTransport xhttp = 5;
+    KcpTransport kcp = 6;
+    // 7-9: future transports.
+  }
+  // None set = no transport security.
+  oneof security {
+    Tls tls = 10;
+    Reality reality = 11;
+    // 12-19: future security layers.
+  }
+  Sockopt sockopt = 20;
+  reserved 1000 to 1999;
+}
+
+// Xray "raw" (formerly "tcp").
+message RawTransport {
+  // "" / "none" (the default), or "http" for HTTP/1.1 header obfuscation.
+  string header_type = 1;
+  // For header_type "http".
+  repeated string http_hosts = 2;
+  repeated string http_paths = 3;
+  map<string, string> http_headers = 4;
+  reserved 1000 to 1999;
+}
+
+message WsTransport {
+  string path = 1;
+  string host = 2;
+  map<string, string> headers = 3;
+  // Seconds between pings. Default 0 (off).
+  uint32 heartbeat_period = 4;
+  // Early data bytes (the `?ed=` value). 0 = off.
+  uint32 early_data = 5;
+  reserved 1000 to 1999;
+}
+
+// Numeric options: 0 = engine default.
+message GrpcTransport {
+  string service_name = 1;
+  string authority = 2;
+  bool multi_mode = 3;
+  string user_agent = 4;
+  uint32 idle_timeout = 5;
+  uint32 health_check_timeout = 6;
+  bool permit_without_stream = 7;
+  uint32 initial_windows_size = 8;
+  reserved 1000 to 1999;
+}
+
+message HttpUpgradeTransport {
+  string path = 1;
+  string host = 2;
+  map<string, string> headers = 3;
+  reserved 1000 to 1999;
+}
+
+// Ranges are strings as Xray accepts them: "100-1000" or "6". Empty strings = engine default.
+message XhttpTransport {
+  string path = 1;
+  string host = 2;
+  // "auto" (default when empty), "packet-up", "stream-up", "stream-one".
+  string mode = 3;
+  map<string, string> headers = 4;
+  string x_padding_bytes = 5;
+  bool no_grpc_header = 6;
+  bool no_sse_header = 7;
+  string sc_max_each_post_bytes = 8;
+  string sc_min_posts_interval_ms = 9;
+  string sc_max_buffered_posts = 10;
+  string sc_stream_up_server_secs = 11;
+  string uplink_chunk_size = 12;
+  Xmux xmux = 13;
+  // Separate download path (Xray `downloadSettings`). Its own `stream` must be XHTTP and must not carry another
+  // `download` (one level only).
+  XhttpDownload download = 14;
+  reserved 1000 to 1999;
+}
+
+message Xmux {
+  string max_concurrency = 1;
+  string max_connections = 2;
+  string c_max_reuse_times = 3;
+  string h_max_request_times = 4;
+  string h_max_reusable_secs = 5;
+  uint32 h_keep_alive_period = 6;
+  reserved 1000 to 1999;
+}
+
+message XhttpDownload {
+  string address = 1;
+  uint32 port = 2;
+  XrayStream stream = 3;
+  reserved 1000 to 1999;
+}
+
+// mKCP. Numeric options: 0 = engine default.
+message KcpTransport {
+  uint32 mtu = 1;
+  uint32 tti = 2;
+  uint32 uplink_capacity = 3;
+  uint32 downlink_capacity = 4;
+  bool congestion = 5;
+  uint32 read_buffer_size = 6;
+  uint32 write_buffer_size = 7;
+  // "none" (the default), "srtp", "utp", "wechat-video", "dtls", "wireguard", "dns".
+  string header_type = 8;
+  // For header_type "dns".
+  string header_domain = 9;
+  string seed = 10;
+  reserved 1000 to 1999;
+}
+
+message Tls {
+  // Default: the server's address, when it is a host name.
+  string server_name = 1;
+  repeated string alpn = 2;
+  // uTLS fingerprint: "chrome", "firefox", "safari", "ios", "android", "edge", "random", "randomized"…
+  // Empty = the engine's own TLS.
+  string fingerprint = 3;
+  // Skips certificate checks. The client shows a warning on such servers.
+  bool allow_insecure = 4;
+  // Hex SHA-256 of the leaf certificate(s) to pin.
+  repeated string pinned_peer_cert_sha256 = 5;
+  // Names the certificate may carry instead of server_name.
+  repeated string verify_peer_cert_by_name = 6;
+  // Encrypted Client Hello: the base64 ECHConfigList, or a DNS source ("example.com+https://1.1.1.1/dns-query").
+  string ech_config_list = 7;
+  // "none", "half", "full".
+  string ech_force_query = 8;
+  // Extra CA certificates (PEM) to trust for this server (private CA).
+  repeated string ca_pem = 9;
+  bool disable_system_root = 10;
+  // "1.2", "1.3". Empty = engine default.
+  string min_version = 11;
+  string max_version = 12;
+  // Colon-separated suite names. Empty = engine default.
+  string cipher_suites = 13;
+  repeated string curve_preferences = 14;
+  bool enable_session_resumption = 15;
+  reserved 1000 to 1999;
+}
+
+message Reality {
+  // Required.
+  string server_name = 1;
+  // uTLS fingerprint; REALITY always needs one. Default "chrome".
+  string fingerprint = 2;
+  // Required. The server's X25519 public key (Xray "password"/"publicKey", link `pbk`).
+  string public_key = 3;
+  string short_id = 4;
+  string spider_x = 5;
+  // ML-DSA-65 verification key (link `pqv`).
+  string mldsa65_verify = 6;
+  reserved 1000 to 1999;
+}
+
+// Only the options a provider can meaningfully set. Device-local ones (interface, mark, tproxy) belong to the client.
+// Numeric options: 0 = engine default. Empty strings = engine default.
+message Sockopt {
+  bool tcp_fast_open = 1;
+  bool tcp_mptcp = 2;
+  // "bbr", "cubic"… (Linux/Android only).
+  string tcp_congestion = 3;
+  uint32 tcp_keep_alive_interval = 4;
+  uint32 tcp_keep_alive_idle = 5;
+  uint32 tcp_user_timeout = 6;
+  // How the server's own address is resolved when dialling it (not the destinations): "AsIs", "UseIP",
+  // "UseIPv4", "UseIPv6", "UseIPv4v6", "UseIPv6v4", "ForceIP"…
+  string domain_strategy = 7;
+  // Chain: dial this server through another server of the subscription (its id). Xray-family only; not a balancer.
+  string dialer_proxy = 8;
+  HappyEyeballs happy_eyeballs = 9;
+  // TLS ClientHello / TCP fragmentation applied when dialling this server.
+  Fragment fragment = 10;
+  // UDP noise packets sent before the handshake.
+  repeated Noise noises = 11;
+  reserved 1000 to 1999;
+}
+
+message HappyEyeballs {
+  uint32 try_delay_ms = 1;
+  bool prioritize_ipv6 = 2;
+  uint32 interleave = 3;
+  uint32 max_concurrent_try = 4;
+  reserved 1000 to 1999;
+}
+
+message Fragment {
+  // "tlshello" or a packet range "1-3".
+  string packets = 1;
+  // Ranges: "100-200".
+  string length = 2;
+  string interval = 3;
+  reserved 1000 to 1999;
+}
+
+message Noise {
+  // "rand", "str", "base64", "hex".
+  string type = 1;
+  string packet = 2;
+  string delay = 3;
+  reserved 1000 to 1999;
+}
+
+message XrayMux {
+  bool enabled = 1;
+  // Default 8. -1 = do not mux TCP.
+  optional int32 concurrency = 2;
+  // Default 16.
+  optional int32 xudp_concurrency = 3;
+  // "reject" (the default), "allow", "skip".
+  string xudp_proxy_udp443 = 4;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Plain proxies ─────────────────────────────
+// Field meanings are Xray-core's `socks` and `http` outbounds.
+
+// SOCKS5 (RFC 1928). SOCKS4 and SOCKS4a are not part of the standard.
+message Socks {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // Username/password authentication (RFC 1929); both empty = no authentication. Xray `user` / `pass`.
+  string username = 3;
+  string password = 4;
+  // Whether the proxy accepts UDP (UDP ASSOCIATE), as Xray's SOCKS server setting `udp`. Default false, as there.
+  // When false, a client MUST NOT send UDP through this server: it routes UDP by its other rules or blocks it, and
+  // says so on the server, instead of letting UDP fail silently.
+  bool udp = 5;
+  // As Vless.target_strategy. "AsIs" (the default) sends host names, so the proxy resolves them ("socks5h");
+  // the "UseIP…" values resolve on the client and send IP addresses ("socks5").
+  string target_strategy = 6;
+  // Dial options for reaching the proxy itself (chains, keep-alive…), as for the Xray family.
+  Sockopt sockopt = 7;
+  reserved 1000 to 1999;
+}
+
+// An HTTP proxy using CONNECT. TCP only: Xray's HTTP outbound refuses UDP, so a client MUST NOT send UDP through
+// it. With `tls` set it is an HTTPS proxy: the connection to the proxy itself is TLS (with "h2" in `tls.alpn`,
+// CONNECT runs over HTTP/2).
+message Http {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // Basic authentication (Proxy-Authorization); both empty = none. Xray `user` / `pass`.
+  string username = 3;
+  string password = 4;
+  // Extra headers sent with CONNECT. Xray `headers`.
+  map<string, string> headers = 5;
+  // Set = HTTPS proxy. Unset = plain HTTP.
+  Tls tls = 6;
+  // Dial options for reaching the proxy itself, as for the Xray family.
+  Sockopt sockopt = 7;
+  // As Socks.target_strategy. Default "AsIs": CONNECT carries the host name.
+  string target_strategy = 8;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── QUIC proxies ─────────────────────────────
+
+message Hysteria2 {
+  string address = 1;  // required
+  // Required. First port; also the one used for latency tests.
+  uint32 port = 2;
+  // Port hopping: extra ports or ranges ("20000-30000").
+  repeated string hop_ports = 3;
+  // Seconds between hops. Default 30.
+  uint32 hop_interval = 4;
+  // The auth string. Required here or from the default credential.
+  string password = 5;
+  // Default: address, when it is a host name.
+  string sni = 6;
+  bool insecure = 7;
+  // Hex SHA-256 of the server certificate.
+  string pin_sha256 = 8;
+  // "" (off, the default) or "salamander".
+  string obfs = 9;
+  string obfs_password = 10;
+  // Brutal congestion control hints. 0 = BBR.
+  uint32 up_mbps = 11;
+  uint32 down_mbps = 12;
+  // Extra CA (PEM) for a private CA.
+  string ca_pem = 13;
+  reserved 1000 to 1999;
+}
+
+// Hysteria (version 1). Field meanings are sing-box's `hysteria` outbound.
+message Hysteria {
+  string address = 1;  // required
+  // Required. First port; also the one used for latency tests.
+  uint32 port = 2;
+  // Port hopping: extra ports or ranges ("20000-30000").
+  repeated string hop_ports = 3;
+  // Seconds between hops. Default 30.
+  uint32 hop_interval = 4;
+  // The auth string (`auth_str`). Required here or from the default credential.
+  string password = 5;
+  // Required: Hysteria 1 needs both rates (Brutal congestion control).
+  uint32 up_mbps = 6;
+  uint32 down_mbps = 7;
+  // Obfuscation password. Empty = none.
+  string obfs = 8;
+  // Default: address, when it is a host name.
+  string sni = 9;
+  // Default ["hysteria"].
+  repeated string alpn = 10;
+  bool insecure = 11;
+  // Extra CA (PEM) for a private CA.
+  string ca_pem = 12;
+  // QUIC receive windows in bytes. 0 = engine default.
+  uint64 recv_window_conn = 13;
+  uint64 recv_window = 14;
+  bool disable_mtu_discovery = 15;
+  reserved 1000 to 1999;
+}
+
+// TUIC v5.
+message Tuic {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // Required here or from the default credential, with password.
+  string uuid = 3;
+  string password = 4;
+  // "cubic" (the default), "new_reno", "bbr".
+  string congestion_control = 5;
+  // "native" (the default) or "quic".
+  string udp_relay_mode = 6;
+  // Default: address, when it is a host name.
+  string sni = 7;
+  // Default ["h3"] when empty.
+  repeated string alpn = 8;
+  bool insecure = 9;
+  bool zero_rtt = 10;
+  bool disable_sni = 11;
+  // Seconds. Default 10.
+  uint32 heartbeat = 12;
+  bool udp_over_stream = 13;
+  string ca_pem = 14;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── VPN tunnels ─────────────────────────────
+
+// Mirrors a wg-quick file.
+message WireGuard {
+  // Base64. Required here or from the default credential.
+  string private_key = 1;
+  // Interface addresses in CIDR form. Required here or from the default credential.
+  repeated string addresses = 2;
+  repeated string dns = 3;
+  // Default 1420.
+  uint32 mtu = 4;
+  // Required: at least one.
+  repeated WireGuardPeer peers = 5;
+  // Xray/WARP "reserved" bytes (exactly 3). Engines that cannot set them refuse the server with a clear reason.
+  bytes reserved_bytes = 6;
+  reserved 1000 to 1999;
+}
+
+message WireGuardPeer {
+  // Required.
+  string public_key = 1;
+  string preshared_key = 2;
+  // Required. Endpoint host and port.
+  string address = 3;
+  uint32 port = 4;
+  // Default ["0.0.0.0/0", "::/0"].
+  repeated string allowed_ips = 5;
+  // Seconds. Default 0 (off).
+  uint32 persistent_keepalive = 6;
+  reserved 1000 to 1999;
+}
+
+message AmneziaWg {
+  // Required.
+  WireGuard wireguard = 1;
+  // Junk packets before the handshake. Every obfuscation value defaults to 0 / empty (off), which is plain
+  // WireGuard on the wire.
+  uint32 jc = 2;
+  uint32 jmin = 3;
+  uint32 jmax = 4;
+  // Padding of init / response / cookie / transport messages.
+  uint32 s1 = 5;
+  uint32 s2 = 6;
+  uint32 s3 = 7;
+  uint32 s4 = 8;
+  // Message type headers: a number, or a range "min-max" (AmneziaWG 2.0).
+  string h1 = 9;
+  string h2 = 10;
+  string h3 = 11;
+  string h4 = 12;
+  // Signature packets I1..I5, in AmneziaWG's tag syntax ("<b 0x…><r 16>"). Up to 5.
+  repeated string i = 13;
+  reserved 1000 to 1999;
+}
+
+// The typed subset of an .ovpn profile. Anything not here is not part of the standard.
+message OpenVpn {
+  // Required: at least one. Tried in order unless remote_random.
+  repeated OpenVpnRemote remotes = 1;
+  bool remote_random = 2;
+  string username = 3;
+  string password = 4;
+  string ca_pem = 5;
+  string cert_pem = 6;
+  string key_pem = 7;
+  // Passphrase of an encrypted key_pem.
+  string key_password = 8;
+  // PKCS#12 bundle instead of cert/key, and its passphrase.
+  bytes pkcs12 = 9;
+  string pkcs12_password = 10;
+  // Legacy fallback cipher, and the negotiated list.
+  string cipher = 11;
+  repeated string data_ciphers = 12;
+  // HMAC digest ("SHA256").
+  string auth = 13;
+  // `remote-cert-tls server`.
+  bool remote_cert_tls = 14;
+  // `verify-x509-name <value> <type>`; type "subject" (default when empty), "name" or "name-prefix".
+  string verify_x509_name = 15;
+  string verify_x509_type = 16;
+  // At most one control-channel wrapper. The value is the OpenVPN static key text.
+  oneof control_wrap {
+    OpenVpnTlsAuth tls_auth = 17;
+    string tls_crypt = 18;
+    string tls_crypt_v2 = 19;
+  }
+  // "" (none, the default), "comp-lzo", "comp-lzo-no", "stub", "stub-v2", "lz4", "lz4-v2", "lzo". Clients only
+  // decompress (VORACLE) and may refuse it.
+  string compress = 20;
+  // Default 1500.
+  uint32 tun_mtu = 21;
+  // 0 = engine default.
+  uint32 mssfix = 22;
+  // `tls-version-min`.
+  string tls_version_min = 23;
+  // `tls-cert-profile`: "legacy", "preferred", "suiteb".
+  string tls_cert_profile = 24;
+  // Seconds per remote before the next one. Default 120.
+  uint32 server_poll_timeout = 25;
+  // `float`: accept the server's packets from a changed address.
+  bool float = 26;
+  // Every remote is reached through it. Unset = direct.
+  OpenVpnHttpProxy http_proxy = 27;
+  // Intermediate certificates sent with cert_pem.
+  string extra_certs_pem = 28;
+  // `crl-verify`: the CA's revocation list.
+  string crl_pem = 29;
+  // `remote-cert-ku` (hex) and `remote-cert-eku` (OID or name).
+  repeated string remote_cert_ku = 30;
+  string remote_cert_eku = 31;
+  // `peer-fingerprint`: SHA-256 of the server certificate ("AB:CD:…"); with it, ca_pem may be empty.
+  repeated string peer_fingerprints = 32;
+  // `tls-cipher` (TLS 1.2), `tls-ciphersuites` (TLS 1.3), `tls-groups`, colon-separated.
+  string tls_cipher = 33;
+  string tls_ciphersuites = 34;
+  string tls_groups = 35;
+  // `data-ciphers-fallback`.
+  string data_ciphers_fallback = 36;
+  // Timers in seconds. Defaults: reneg_sec 3600, hand_window 60, tran_window 3600, tls_timeout 2.
+  uint32 reneg_sec = 37;
+  uint32 hand_window = 38;
+  uint32 tran_window = 39;
+  uint32 tls_timeout = 40;
+  // `redirect-gateway <flags>`; ignored by clients that route by their own rules.
+  bool redirect_gateway = 41;
+  repeated string redirect_gateway_flags = 42;
+  // `route network [netmask [gateway [metric]]]` and `route-ipv6 network/bits [gateway [metric]]`.
+  repeated string routes = 43;
+  repeated string routes_ipv6 = 44;
+  bool route_nopull = 45;
+  repeated OpenVpnPullFilter pull_filters = 46;
+  // `dhcp-option DNS` / `DNS6`.
+  repeated string dns = 47;
+  bool block_ipv6 = 48;
+  bool push_peer_info = 49;
+  reserved 1000 to 1999;
+}
+
+message OpenVpnRemote {
+  string address = 1;
+  // Default 1194.
+  uint32 port = 2;
+  // "udp" (default when empty) or "tcp".
+  string proto = 3;
+  // "" (any), "ipv4" or "ipv6" (`udp4`, `tcp6`…).
+  string family = 4;
+  reserved 1000 to 1999;
+}
+
+message OpenVpnTlsAuth {
+  string key = 1;
+  // 0 or 1. Unset = bidirectional.
+  optional uint32 key_direction = 2;
+  reserved 1000 to 1999;
+}
+
+message OpenVpnHttpProxy {
+  string address = 1;
+  uint32 port = 2;
+  // "" (engine default), "none", "basic", "digest", "ntlm", "auto", "auto-nct". Port default 8080.
+  string auth = 3;
+  string username = 4;
+  string password = 5;
+  // `http-proxy-option VERSION` / `AGENT`.
+  string http_version = 6;
+  string user_agent = 7;
+  // `http-proxy-option CUSTOM-HEADER`.
+  map<string, string> headers = 8;
+  reserved 1000 to 1999;
+}
+
+message OpenVpnPullFilter {
+  // "accept", "ignore" or "reject".
+  string action = 1;
+  // Matches pushed options that start with it.
+  string text = 2;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Other proxies and tunnels ─────────────────────────────
+// Field meanings are sing-box's outbounds and endpoints of the same names. Options that point at files on the
+// device, run programs, or identify the device are not modelled.
+
+// ShadowTLS: carries another protocol's connection inside a real TLS handshake with a public site. Not a server of
+// its own: it is set on the protocol it carries (Shadowsocks, Snell).
+message ShadowTls {
+  // 1, 2 or 3. Default 3.
+  uint32 version = 1;
+  // Required for versions 2 and 3.
+  string password = 2;
+  // The TLS handshake with the cover site: server_name is required; fingerprint, alpn and versions apply.
+  Tls tls = 3;
+  reserved 1000 to 1999;
+}
+
+// Snell (versions 4 and 6).
+message Snell {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // 4 or 6. Default 4.
+  uint32 version = 3;
+  // Pre-shared key. Required here or from the default credential.
+  string psk = 4;
+  // The user's key, for multi-user servers. From the default credential with psk.
+  string userkey = 5;
+  // "none" (the default), "http" or "tls".
+  string obfs_mode = 6;
+  // Host used by http and tls obfuscation.
+  string obfs_host = 7;
+  // Reuse connections.
+  bool reuse = 8;
+  // Version 6: "default" (the default), "unshaped" or "unsafe-raw".
+  string mode = 9;
+  // Set = carried by ShadowTLS: `address` and `port` are the ShadowTLS server's.
+  ShadowTls shadow_tls = 10;
+  reserved 1000 to 1999;
+}
+
+// NaiveProxy: HTTP/2 (or HTTP/3 with `quic`) CONNECT with padding, through a web server.
+message Naive {
+  string address = 1;  // required
+  // Default 443.
+  uint32 port = 2;
+  // Required here or from the default credential.
+  string username = 3;
+  string password = 4;
+  // Extra headers sent with CONNECT.
+  map<string, string> extra_headers = 5;
+  // Use HTTP/3 (QUIC) instead of HTTP/2.
+  bool quic = 6;
+  // With quic: "bbr", "bbr2", "cubic" or "reno". Empty = engine default.
+  string quic_congestion_control = 7;
+  // Carry UDP over the TCP connection.
+  bool udp_over_tcp = 8;
+  // Parallel connections. 0 = engine default (1). More than 1 makes the traffic easier to fingerprint.
+  uint32 insecure_concurrency = 9;
+  // TLS to the web server: server_name, fingerprint, alpn, pinning, ECH as in Tls.
+  Tls tls = 10;
+  reserved 1000 to 1999;
+}
+
+// SSH port forwarding (direct-tcpip) to reach destinations. TCP only.
+message Ssh {
+  string address = 1;  // required
+  // Default 22.
+  uint32 port = 2;
+  // Required here or from the default credential.
+  string username = 3;
+  // A password, a private key, or both.
+  string password = 4;
+  // PEM (OpenSSH or PKCS#8) private key.
+  string private_key = 5;
+  string private_key_passphrase = 6;
+  // Accepted server host keys, in authorized_keys form ("ssh-ed25519 AAAA…"). Empty = any host key is accepted;
+  // the client SHOULD then mark the server, as for allow_insecure.
+  repeated string host_keys = 7;
+  repeated string host_key_algorithms = 8;
+  // The client's SSH version string. Empty = engine default.
+  string client_version = 9;
+  repeated string ciphers = 10;
+  repeated string macs = 11;
+  repeated string kex_algorithms = 12;
+  reserved 1000 to 1999;
+}
+
+// AnyTLS: a TLS-based proxy with traffic padding.
+message AnyTls {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // Required here or from the default credential.
+  string password = 3;
+  // TLS settings, as in Tls; server_name is required unless address is a host name.
+  Tls tls = 4;
+  // Session pool, in seconds. 0 = engine default.
+  uint32 idle_session_check_interval = 5;
+  uint32 idle_session_timeout = 6;
+  // Idle sessions kept open. 0 = engine default.
+  uint32 min_idle_session = 7;
+  reserved 1000 to 1999;
+}
+
+// OpenConnect: Cisco AnyConnect / ocserv and compatible SSL VPNs.
+message OpenConnect {
+  string address = 1;  // required
+  // Default 443.
+  uint32 port = 2;
+  // "anyconnect" (the default), "gp" (GlobalProtect), "fortinet", "f5", "pulse", "nc" (Juniper).
+  string flavor = 3;
+  // Required here or from the default credential, unless a certificate or token is the only login.
+  string username = 4;
+  string password = 5;
+  // The server's authentication group.
+  string auth_group = 6;
+  // Client certificate login.
+  string cert_pem = 7;
+  string key_pem = 8;
+  string key_password = 9;
+  // A one-time-password generator.
+  OpenConnectToken token = 10;
+  // Pre-filled answers to the server's login form.
+  repeated OpenConnectFormEntry form_entries = 11;
+  // TLS: server_name, pinning (peer_fingerprints), CA.
+  string server_name = 12;
+  repeated string peer_fingerprints = 13;
+  string ca_pem = 14;
+  bool insecure = 15;
+  // What the client reports to the server, for servers that require a given value. Empty = engine default.
+  string reported_os = 16;
+  string user_agent = 17;
+  string version = 18;
+  // Don't use DTLS (UDP); TCP only.
+  bool no_udp = 19;
+  // "" (engine default), "stateless" or "all". Ignored when compression_disabled.
+  string compression_mode = 20;
+  bool compression_disabled = 21;
+  // Require perfect forward secrecy.
+  bool pfs = 22;
+  // 0 = engine default.
+  uint32 mtu = 23;
+  // Dead-peer-detection interval in seconds. 0 = engine default.
+  uint32 dpd_interval = 24;
+  // Not modelled: host-check scripts (CSD, HIP, TNCC, Fortinet host check), which run programs; mobile device ids
+  // and the local host name, which identify the device; file paths.
+  reserved 1000 to 1999;
+}
+
+message OpenConnectToken {
+  // "totp", "hotp", "stoken" or "oidc".
+  string mode = 1;
+  // The token secret. Required except for oidc.
+  string secret = 2;
+  string pin = 3;
+  string password = 4;
+  // hotp: the next counter value.
+  uint64 counter = 5;
+  reserved 1000 to 1999;
+}
+
+message OpenConnectFormEntry {
+  string form_id = 1;
+  string name = 2;
+  string value = 3;
+  string submission_key = 4;
+  bool promote = 5;
+  reserved 1000 to 1999;
+}
+
+// Tailscale (or a compatible control server such as Headscale): the device joins the provider's network and uses
+// an exit node.
+message Tailscale {
+  // The control server. Default "https://controlplane.tailscale.com".
+  string control_url = 1;
+  // Pre-authentication key. Required here or from the default credential.
+  string auth_key = 2;
+  // The exit node: a node name or an IP address. Empty = no exit node (only the provider's routes).
+  string exit_node = 3;
+  bool exit_node_allow_lan_access = 4;
+  // Accept subnet routes the network advertises.
+  bool accept_routes = 5;
+  // Removed from the network when it goes offline.
+  bool ephemeral = 6;
+  // Not modelled: the host name (it identifies the device; the engine chooses one), advertising routes, tags or an
+  // exit node from the user's device, the SSH server and file sharing, which would open the device to the network.
+  reserved 1000 to 1999;
+}
+
+// MASQUE: IP proxying over HTTP (CONNECT-IP, RFC 9484), as Xray's `masque` outbound and sing-box's `masque-client`
+// endpoint. Also reaches Cloudflare WARP's MASQUE endpoint (see `warp`).
+message Masque {
+  string address = 1;  // required
+  uint32 port = 2;     // required
+  // HTTP Basic authentication. Both empty = none. Not with `warp`.
+  string username = 3;
+  string password = 4;
+  // URI template of the CONNECT-IP request; may contain {target} and {ipproto}. Must start with "/".
+  // Default "/.well-known/masque/ip/{target}/{ipproto}/", or "/" with `warp`.
+  string path = 5;
+  // The request's :authority. Default: tls.server_name, else address; "cloudflareaccess.com" with `warp`.
+  string host = 6;
+  // Extra request headers (for example a bearer token). Never Host or Capsule-Protocol.
+  map<string, string> headers = 7;
+  // HTTP version: 3 (the default), 2 or 1. (Xray picks it from tls.alpn and supports 2 and 3.)
+  uint32 http_version = 8;
+  // Don't fall back to a lower HTTP version when the chosen one fails.
+  bool disable_version_fallback = 9;
+  // Required. TLS settings as in Tls; REALITY is not possible.
+  Tls tls = 10;
+  // DNS servers used inside the tunnel for names (IP addresses only). Default: the engine's (Cloudflare's public
+  // resolvers in Xray).
+  repeated string remote_dns = 11;
+  // Tunnel MTU. Default 1280.
+  uint32 mtu = 12;
+  // Cloudflare WARP device registration. Set = connect to WARP's MASQUE endpoint.
+  MasqueWarp warp = 13;
+  // Not modelled: a system interface and its name, on-demand mode (device-local), and advertising the device's own
+  // routes to the server (it would open the device to the network).
+  reserved 1000 to 1999;
+}
+
+message MasqueWarp {
+  // Required. The device's P-256 private key (PKCS#8 or SEC 1, PEM or base64); it signs the client certificate.
+  // Not a WireGuard key.
+  string private_key = 1;
+  // The endpoint's P-256 public key (PEM or base64), pinned. Ignored when tls pins the certificate itself.
+  string public_key = 2;
+  // Required. The addresses WARP registration assigned (an IPv4 /32 and an IPv6 /128).
+  repeated string addresses = 3;
+  reserved 1000 to 1999;
+}
+
+// Tailcat: a tunnel to the provider's server relayed through DERP servers, as sing-box's `tailcat` outbound.
+message Tailcat {
+  // Required. The server's public key and disco public key.
+  string server_public_key = 1;
+  string server_disco_key = 2;
+  // The client's private key. Required when the server or the DERP servers verify clients; here or from the default
+  // credential. Default: a random key.
+  string private_key = 3;
+  string pre_shared_key = 4;
+  // The DERP map. Default "https://tailcat.dev/derpmap.json".
+  string derp_map_url = 5;
+  // A region of the DERP map. 0 = any.
+  uint32 derp_region = 6;
+  // Not modelled yet: an inline list of custom DERP servers.
+  reserved 1000 to 1999;
+}
+
+// Tor, run by the client. The provider can supply bridges.
+message Tor {
+  // Bridge lines, as in torrc ("obfs4 192.0.2.1:443 FINGERPRINT cert=… iat-mode=0"). Empty = direct to the Tor
+  // network. Bridges using a pluggable transport need that transport in the client; one it lacks is reported.
+  repeated string bridges = 1;
+  // Not modelled: other torrc options and the executable or data paths, which are device-local.
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── System VPNs ─────────────────────────────
+// Run by the OS stack (RAS on Windows, NetworkManager/strongSwan on Linux, NEVPN on Apple, strongSwan on Android).
+
+message Ikev2 {
+  // Required. Host name or IP.
+  string address = 1;
+  // The server's IKE identity. Empty = address.
+  string remote_id = 2;
+  // The client's IKE identity. Empty = username or certificate subject.
+  string local_id = 3;
+  Ikev2Auth auth = 4;
+  // For EAP methods.
+  string username = 5;
+  string password = 6;
+  // For CERTIFICATE and EAP_TLS.
+  string cert_pem = 7;
+  string key_pem = 8;
+  // For PSK.
+  string psk = 9;
+  // CA that signed the server certificate. Empty = the system trust store.
+  string ca_pem = 10;
+  // Proposals in strongSwan notation ("aes256gcm16-prfsha384-ecp384"). Empty = platform default.
+  repeated string ike_proposals = 11;
+  repeated string esp_proposals = 12;
+  // Unset = platform default.
+  optional bool mobike = 13;
+  reserved 1000 to 1999;
+}
+
+enum Ikev2Auth {
+  IKEV2_AUTH_UNSPECIFIED = 0;  // = EAP_MSCHAPV2
+  IKEV2_AUTH_EAP_MSCHAPV2 = 1;
+  IKEV2_AUTH_EAP_TLS = 2;
+  IKEV2_AUTH_CERTIFICATE = 3;
+  IKEV2_AUTH_PSK = 4;
+}
+
+message L2tp {
+  string address = 1;
+  string username = 2;
+  string password = 3;
+  // IPsec pre-shared key. Empty together with empty cert_pem = L2TP without IPsec (clients may refuse it).
+  string psk = 4;
+  // Machine certificate instead of a PSK.
+  string cert_pem = 5;
+  string key_pem = 6;
+  string ca_pem = 7;
+  // Allowed PPP methods: "mschapv2", "chap", "pap", "eap". Empty = platform default.
+  repeated string ppp_auth = 8;
+  reserved 1000 to 1999;
+}
+
+message Sstp {
+  string address = 1;
+  // Default 443.
+  uint32 port = 2;
+  string username = 3;
+  string password = 4;
+  repeated string ppp_auth = 5;
+  // CA that signed the server certificate. Empty = the system trust store.
+  string ca_pem = 6;
+  // Skips the certificate check. The client shows a warning.
+  bool allow_insecure = 7;
+  reserved 1000 to 1999;
+}
+
+message Pptp {
+  string address = 1;
+  // Default 1723.
+  uint32 port = 2;
+  string username = 3;
+  string password = 4;
+  repeated string ppp_auth = 5;
+  // "" (platform default), "none", "require", "require-128".
+  string mppe = 6;
+  reserved 1000 to 1999;
+}
+
+// ───────────────────────────── Provider routing and DNS ─────────────────────────────
+
+message Routing {
+  // "AsIs" (the default), "IPIfNonMatch", "IPOnDemand".
+  string domain_strategy = 1;
+  // First match wins. Traffic that matches nothing goes through the tunnel.
+  repeated Rule rules = 2;
+  // Geo files the rules refer to.
+  repeated RuleSet rule_sets = 3;
+  reserved 1000 to 1999;
+}
+
+message Rule {
+  // A rule matches when ANY matcher matches.
+  repeated Matcher matchers = 1;
+  RuleAction action = 2;
+  reserved 1000 to 1999;
+}
+
+message Matcher {
+  oneof kind {
+    string domain = 1;       // the domain and its subdomains
+    string full_domain = 2;  // exact
+    string keyword = 3;
+    string regex = 4;
+    string cidr = 5;
+    string geoip = 6;        // tag in a geoip file ("ir", "private")
+    string geosite = 7;      // tag in a geosite file
+  }
+  reserved 1000 to 1999;
+}
+
+enum RuleAction {
+  RULE_ACTION_UNSPECIFIED = 0;  // unknown action from a newer revision: the rule is dropped
+  RULE_ACTION_PROXY = 1;
+  RULE_ACTION_DIRECT = 2;
+  RULE_ACTION_BLOCK = 3;
+}
+
+message RuleSet {
+  // "geoip" or "geosite" (V2Ray .dat format).
+  string kind = 1;
+  // https only. Fetched in the background like any custom rule set.
+  string url = 2;
+  // Required: hex SHA-256 of the file. A file with another hash is discarded.
+  string sha256 = 3;
+  reserved 1000 to 1999;
+}
+
+// Modelled on Xray's DNS object, with typed matchers instead of Xray's prefixed strings ("geosite:ir" is
+// Matcher{geosite: "ir"}). Clients map it to their engines; what an engine can't express is reported to the user,
+// never silently dropped. Engine-internal and device-local options (tag, useSystemHosts) and clientIp (EDNS
+// client subnet, which would tell DNS servers the user's network) are not modelled.
+message Dns {
+  // Tried as Xray does: servers whose `domains` match the query first, then the rest in list order.
+  repeated DnsServer servers = 1;
+  // Static answers, like Xray `hosts`.
+  repeated DnsHost hosts = 2;
+  // "UseIP" (the default), "UseIPv4", "UseIPv6". The user's IPv6 setting still wins.
+  string query_strategy = 3;
+  bool disable_cache = 4;
+  // Don't fall back to the other servers when the matching ones fail.
+  bool disable_fallback = 5;
+  // Don't fall back when a server's `domains` matched.
+  bool disable_fallback_if_match = 6;
+  reserved 1000 to 1999;
+}
+
+message DnsServer {
+  // Required. An IP ("1.1.1.1"), or a URL the engines understand: "https://…", "https+local://…", "tls://…",
+  // "quic+local://…", "tcp://…", "localhost". An open vocabulary: an address the client can't run is reported.
+  string address = 1;
+  // Default: the scheme's port (53 for a plain IP and tcp://, 853 for tls:// and quic://, 443 for https://).
+  uint32 port = 2;
+  // How the query itself travels. Default DNS_VIA_PROXY.
+  DnsVia via = 3;
+  // Use this server first for these names. Domain kinds only (domain, full_domain, keyword, regex, geosite);
+  // other kinds are dropped with a note.
+  repeated Matcher domains = 4;
+  // Accept an answer only if it is in these ranges, otherwise try the next server. IP kinds only (cidr, geoip).
+  repeated Matcher expect_ips = 5;
+  // Skip this server when falling back (it only answers its own `domains`).
+  bool skip_fallback = 6;
+  // Overrides Dns.query_strategy for this server. Default: Dns.query_strategy.
+  string query_strategy = 7;
+  // Default 4000.
+  uint32 timeout_ms = 8;
+  reserved 1000 to 1999;
+}
+
+enum DnsVia {
+  DNS_VIA_UNSPECIFIED = 0;  // = PROXY
+  DNS_VIA_PROXY = 1;        // through the tunnel
+  DNS_VIA_DIRECT = 2;       // outside the tunnel, like direct traffic
+}
+
+message DnsHost {
+  // Required. Domain kinds only, as in DnsServer.domains.
+  Matcher domain = 1;
+  // Required. IPs, or one domain name to answer as an alias.
+  repeated string addresses = 2;
+  reserved 1000 to 1999;
+}
