@@ -52,6 +52,7 @@ error-asset-http = دانلود ناموفق بود.
 error-asset-size = فایل خیلی بزرگ است.
 # new
 error-asset-format = فایل یک فایل geo یا مجموعه قانون معتبر نیست.
+error-asset-hash = این فایل همانی نیست که ارائه‌دهنده منتشر کرده (SHA-256 آن فرق دارد).
 # new
 error-host = نام میزبان یا آدرس IP وارد کنید.
 # new

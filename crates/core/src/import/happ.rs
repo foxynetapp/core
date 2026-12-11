@@ -23,9 +23,11 @@ pub fn parse(link: &str) -> Result<HappRouting, String> {
     if link.len() > MAX_LINK {
         return Err("routing header too large".into());
     }
-    let b64 = ["happ://routing/onadd/", "happ://routing/add/"]
+    // INCY reads the same header; the FoxyNet panel sends it without a scheme (`://routing/onadd/…`)
+    let b64 = ["happ://", "incy://", "://"]
         .iter()
-        .find_map(|p| link.strip_prefix(p))
+        .filter_map(|s| link.strip_prefix(s))
+        .find_map(|rest| ["routing/onadd/", "routing/add/"].iter().find_map(|p| rest.strip_prefix(p)))
         .ok_or("not a happ://routing/onadd/ link")?;
     let bytes = foxy_module::link::base64_decode(b64).ok_or("routing header isn't base64")?;
     let v: Value = serde_json::from_slice(&bytes).map_err(|e| format!("routing header isn't JSON: {e}"))?;
@@ -87,6 +89,10 @@ pub fn parse(link: &str) -> Result<HappRouting, String> {
             None => {}
         }
     }
+    // the profile's version (a number, or a string of one): the geo files are downloaded again only when it moves
+    let last = v["LastUpdated"].as_i64().or_else(|| text("LastUpdated").and_then(|s| s.parse().ok())).filter(|t| *t > 0);
+    routing.geo_files.geoip_version.updated_at = last.filter(|_| routing.geo_files.geoip.is_some());
+    routing.geo_files.geosite_version.updated_at = last.filter(|_| routing.geo_files.geosite.is_some());
 
     let dns = match (text("RemoteDNSType"), text("RemoteDNSDomain"), text("RemoteDNSIP")) {
         (Some(t), Some(d), _) if t.eq_ignore_ascii_case("DoH") && d.starts_with("https://") => Some(d.to_string()),
@@ -147,6 +153,14 @@ mod tests {
         }
         assert!(!h.notes.iter().any(|x| x.contains("FakeDNS")));
         assert!(parse("happ://routing/onadd/!!!").is_err());
+        assert_eq!(r.geo_files.geoip_version.updated_at, None, "no LastUpdated");
+        for (prefix, last) in [("incy://routing/onadd/", r#"1791617400"#), ("://routing/add/", r#""1791617400""#)] {
+            let json = format!(r#"{{"Geoipurl":"https://geo.example/g.dat","LastUpdated":{last}}}"#);
+            let h = parse(&format!("{prefix}{}", base64::engine::general_purpose::STANDARD.encode(json))).unwrap();
+            assert_eq!(h.routing.geo_files.geoip_version.updated_at, Some(1_791_617_400), "{prefix}");
+            assert_eq!(h.routing.geo_files.geosite_version.updated_at, None, "no geosite URL");
+        }
+        assert!(parse("vless://routing/onadd/e30=").is_err());
         assert!(parse("https://example.com").is_err());
     }
 }

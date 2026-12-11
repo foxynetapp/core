@@ -419,6 +419,9 @@ usub-dismiss = Dismiss
 usub-status-recommended = Recommended
 usub-status-deprecated = Being retired
 usub-status-maintenance = Maintenance
+usub-status-new = New
+usub-load = { $p }%
+usub-load-a11y = Server load { $p } percent
 usub-members = { $n ->
         [one] { $n } server
        *[other] { $n } servers
@@ -498,6 +501,7 @@ ui-sort-lat-up = Latency, low to high
 ui-sort-lat-down = Latency, high to low
 ui-sort-name-up = Name, A to Z
 ui-sort-name-down = Name, Z to A
+ui-sort-load-up = Load, low to high
 ui-no-match = No servers match these filters.
 ui-clear-filters = Clear filters
 ui-server-options = { $name } options
@@ -1354,6 +1358,8 @@ ui-geo-failed = Couldn't download { $file }: { $why }
 ui-geo-default-note = With the default geo files, rules naming tags they don't have are skipped.
 ui-geo-getting = Getting routing files…
 ui-geo-processing = Processing…
+ui-geo-updating = Updating routing files…
+ui-geo-update-failed = Couldn't update routing files; using the previous ones.
 ui-geo-retry = Retry download
 ui-geo-use-default = Use default files
 ui-geo-update-title = Routing files didn't update

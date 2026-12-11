@@ -310,6 +310,8 @@ pub struct Display {
     pub status: ServerStatus,
     pub status_message: Option<String>,
     pub status_until: Option<UnixSecs>,
+    /// Server load, 0 to 100, from the last refresh (USUB `load_percent`). Display and sorting only.
+    pub load_percent: Option<u8>,
     /// Why this server can't be connected ("needs a newer app", an option this app can't run). Such a row is
     /// [`Server::inert`].
     pub unusable: Option<String>,
@@ -325,4 +327,6 @@ pub enum ServerStatus {
     Deprecated,
     /// Skipped by automatic selection and balancers; still connectable by hand.
     Maintenance,
+    /// Recently added: a "New" label only; automatic selection treats it as `Normal`.
+    New,
 }

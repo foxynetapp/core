@@ -187,6 +187,7 @@ cap-kill-switch = The kill switch isn't available on this device.
 error-asset-http = The download failed.
 error-asset-size = The file is too large.
 error-asset-format = The file isn't a valid geo or rule-set file.
+error-asset-hash = The file isn't the one the provider published (its SHA-256 differs).
 
 ## Diagnosis
 diag-no-server = There is no server to connect to.

@@ -258,10 +258,13 @@ pub fn import(body: &Value, mut meta: SubscriptionMeta) -> Result<ImportOutcome,
                 Some("STATUS_RECOMMENDED") => ServerStatus::Recommended,
                 Some("STATUS_DEPRECATED") => ServerStatus::Deprecated,
                 Some("STATUS_MAINTENANCE") => ServerStatus::Maintenance,
+                Some("STATUS_NEW") => ServerStatus::New,
                 _ => ServerStatus::Normal,
             },
             status_message: text(d, "status_message", 80),
             status_until: secs(d, "status_until"),
+            // 0 is a real value (idle); out of range = not sent
+            load_percent: d["load_percent"].as_u64().filter(|p| *p <= 100).map(|p| p as u8),
             unusable: None,
         };
         let exit = country(d, "exit_country");
@@ -586,9 +589,13 @@ fn routing(r: &Value) -> (Routing, Vec<String>) {
     }
     for s in r["rule_sets"].as_array().into_iter().flatten().take(8) {
         let url = page(s, "url", false);
-        let slot = match s["kind"].as_str() {
-            Some("geoip") => &mut out.geo_files.geoip,
-            Some("geosite") => &mut out.geo_files.geosite,
+        // proto JSON writes uint64 as a string; 0 = unknown
+        let updated_at = s["updated_at"].as_u64().or_else(|| s["updated_at"].as_str().and_then(|t| t.parse().ok())).filter(|t| *t != 0).and_then(|t| i64::try_from(t).ok());
+        let sha256 = s["sha256"].as_str().map(str::to_ascii_lowercase).filter(|h| h.len() == 64 && h.chars().all(|c| c.is_ascii_hexdigit()));
+        let version = crate::routing::GeoFileVersion { updated_at, sha256 };
+        let (slot, ver) = match s["kind"].as_str() {
+            Some("geoip") => (&mut out.geo_files.geoip, &mut out.geo_files.geoip_version),
+            Some("geosite") => (&mut out.geo_files.geosite, &mut out.geo_files.geosite_version),
             _ => {
                 notes.push("routing: a rule set of unknown kind is ignored".into());
                 continue;
@@ -597,7 +604,7 @@ fn routing(r: &Value) -> (Routing, Vec<String>) {
         match url {
             Some(u) if slot.is_none() => {
                 *slot = Some(u);
-                notes.push("routing: the rule set's sha256 isn't checked by this app yet".into());
+                *ver = version;
             }
             Some(_) => notes.push("routing: more than one rule set of a kind; the first is used".into()),
             None => notes.push("routing: a rule set without an https URL is ignored".into()),

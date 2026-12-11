@@ -255,6 +255,9 @@ message Display {
   string status_message = 9;
   // When the status is expected to end. 0 = unknown. Display only: the client does not flip the status itself.
   uint64 status_until = 10;
+  // Current server load as a percentage, 0 to 100. Display only: a label (a bar or "73%"), sortable. Not set = no
+  // load shown; 0 is a real value (idle). The panel's snapshot at issue time: the client does not poll for it.
+  optional uint32 load_percent = 11;
   reserved 1000 to 1999;
 }
 
@@ -263,6 +266,7 @@ enum Status {
   STATUS_RECOMMENDED = 1;   // preferred by automatic selection when latencies are close
   STATUS_DEPRECATED = 2;    // going away; automatic selection uses it only when nothing else works
   STATUS_MAINTENANCE = 3;   // skipped by automatic selection and balancers; the user can still connect by hand
+  STATUS_NEW = 4;           // recently added: a "new" label only; automatic selection treats it as normal
 }
 
 message Server {
@@ -1468,6 +1472,9 @@ message RuleSet {
   string url = 2;
   // Required: hex SHA-256 of the file. A file with another hash is discarded.
   string sha256 = 3;
+  // When the file's content last changed. The client re-downloads the file only when this is newer than the copy
+  // it holds (or the sha256 differs). 0 = unknown: the client compares sha256 only.
+  uint64 updated_at = 4;
   reserved 1000 to 1999;
 }
 

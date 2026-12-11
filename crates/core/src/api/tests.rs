@@ -80,6 +80,7 @@ async fn register_geo(c: &Core) {
         url: None,
         etag: None,
         fetched_at: Some(1),
+        updated_at: None,
         tags: vec![],
         cidrs: Vec::new(),
     };
@@ -515,28 +516,14 @@ fn asset_updates() {
             etag: Some("e1".into()),
             size: bytes.len() as u64,
             fetched_at: Some(0),
+            updated_at: None,
             tags: vec!["IR".into(), "private".into()], // case differs: still known
             cidrs: Vec::new(),
         };
         c.register_asset(rec.clone()).await.unwrap();
         let week = 7 * 24 * 3600;
-        assert_eq!(
-            c.due(UnixSecs(60)).await.unwrap(),
-            (vec![], Some(UnixSecs(week)))
-        );
-        let (specs, _) = c.due(UnixSecs(week)).await.unwrap();
-        assert_eq!(
-            specs,
-            vec![IoSpec::FetchAsset {
-                url: url.into(),
-                etag: Some("e1".into()),
-                max_bytes: ASSET_MAX_BYTES
-            }]
-        );
-        assert!(
-            c.due(UnixSecs(week + 5)).await.unwrap().0.is_empty(),
-            "not re-issued while in flight"
-        );
+        // the default files change only with the app: no age-based re-check, not even a month later
+        assert_eq!(c.due(UnixSecs(30 * 24 * 3600)).await.unwrap(), (vec![], None));
 
         let resp = |status, body: Vec<u8>| HttpResponse {
             status,
@@ -750,6 +737,48 @@ fn happ_routing_header_and_provider_geo() {
     });
 }
 
+/// A provider geo file is downloaded again only when the provider asks: Happ/INCY `LastUpdated` moving (or appearing).
+/// No weekly re-check.
+#[test]
+fn provider_geo_updates_follow_last_updated() {
+    use base64::Engine as _;
+    block_on(async {
+        let (c, _) = core();
+        let url = "https://geo.example/p-geoip.dat".to_string();
+        let header = |last: Option<&str>| {
+            let json = format!(r#"{{"GlobalProxy":"true","DirectIp":["geoip:ir"],"Geoipurl":"{url}"{}}}"#, last.map_or(String::new(), |l| format!(r#","LastUpdated":{l}"#)));
+            let mut r = response();
+            r.body = b"trojan://secret@203.0.113.9:443?security=tls&sni=t.example#T".to_vec();
+            r.headers.push(h("routing", &format!("://routing/onadd/{}", base64::engine::general_purpose::STANDARD.encode(json))));
+            r
+        };
+        let fetches = |specs: Vec<IoSpec>| specs.iter().filter(|s| matches!(s, IoSpec::FetchAsset { .. })).count();
+        let g = c.add_subscription("https://sub.example/s", "P", &header(None), UnixSecs(0)).await.unwrap();
+        let (geo, files) = fixture_geo();
+        let body = files.iter().find(|(n, _)| *n == geo.geoip_dat.as_ref().unwrap().file_name()).unwrap().1.clone();
+        let ok = HttpResponse { status: 200, headers: Vec::new(), body };
+        let rec = c.verify_asset(&url, &ok, UnixSecs(10)).await.unwrap().unwrap();
+        assert_eq!(rec.updated_at, None);
+        c.register_asset(rec).await.unwrap();
+        let refresh = |r: HttpResponse, at: i64| c.report_io(IoResult::Subscription { group: g, result: Ok(r) }, UnixSecs(at));
+
+        // no version: never again, not even a month later
+        assert_eq!(fetches(c.due(UnixSecs(30 * 24 * 3600)).await.unwrap().0), 0);
+        // a version appears (a string, as Happ writes it): once
+        refresh(header(Some(r#""1791617400""#)), 100).await.unwrap();
+        assert_eq!(fetches(c.due(UnixSecs(200)).await.unwrap().0), 1);
+        let rec = c.verify_asset(&url, &ok, UnixSecs(210)).await.unwrap().unwrap();
+        assert_eq!(rec.updated_at, Some(1_791_617_400));
+        c.register_asset(rec).await.unwrap();
+        // the same version again: nothing
+        refresh(header(Some("1791617400")), 300).await.unwrap();
+        assert_eq!(fetches(c.due(UnixSecs(30 * 24 * 3600)).await.unwrap().0), 0);
+        // a newer one: once more
+        refresh(header(Some("1791617500")), 400).await.unwrap();
+        assert_eq!(fetches(c.due(UnixSecs(30 * 24 * 3600 + 1)).await.unwrap().0), 1);
+    });
+}
+
 /// "Use the default geo files": the bundled file, minus the rules naming tags it lacks, until a download works.
 #[test]
 fn provider_geo_default_files_and_keep() {
@@ -772,6 +801,7 @@ fn provider_geo_default_files_and_keep() {
             etag: None,
             size: 1,
             fetched_at: Some(1),
+            updated_at: None,
             tags: vec!["IR".into(), "private".into()], // case differs: still known
             cidrs: Vec::new(),
         })

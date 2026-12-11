@@ -33,8 +33,7 @@ use crate::store::Store;
 const RETRY_SECS: i64 = 15 * 60;
 /// Most failover candidates carried in a plan.
 const FAILOVER_MAX: usize = 4;
-/// Asset updates run weekly.
-pub const ASSET_UPDATE_SECS: i64 = 7 * 24 * 3600;
+/// Largest asset download.
 pub const ASSET_MAX_BYTES: u64 = 64 * 1024 * 1024;
 
 pub struct CoreConfig {
@@ -820,7 +819,8 @@ impl Core {
                 next = Some(next.map_or(UnixSecs(at), |n| n.min(UnixSecs(at))));
             }
         }
-        // asset updates: the newest record per role that has a source URL, weekly
+        // asset updates: a provider's file only when the provider asks (a newer `updated_at` / `LastUpdated`, or
+        // another `sha256`); never by age
         let mut attempts = self
             .asset_attempts
             .lock()
@@ -855,7 +855,14 @@ impl Core {
             }
             seen_roles.push(&r.role);
             let Some(url) = &r.url else { continue };
-            let by_age = r.fetched_at.map_or(i64::MIN, |t| t + ASSET_UPDATE_SECS);
+            let by_age = match &r.role {
+                AssetRole::GeoDatFrom { .. } => match provider_geo_version(&db, url)? {
+                    Some(v) if v.wants_update(r.updated_at, &r.asset.sha256) => i64::MIN,
+                    _ => continue,
+                },
+                // the default files change only with the app (no age-based re-checks)
+                _ => continue,
+            };
             let by_retry = attempts.get(url).map_or(i64::MIN, |t| t.0 + RETRY_SECS);
             let at = by_age.max(by_retry);
             if at <= now.0 {
@@ -894,16 +901,20 @@ impl Core {
                 etag: None,
                 size: 0,
                 fetched_at: None,
+                updated_at: None,
                 tags: Vec::new(),
                 cidrs: Vec::new(),
             }))
         };
+        // a provider file: the version its subscription names now
+        let wanted = provider_geo_version(&db, url)?.unwrap_or_default();
         let mut current = match db.assets()?.into_iter().find(|r| r.url.as_deref() == Some(url)) {
             Some(r) => r,
             None => first()?.ok_or_else(|| CoreError::NotFound(format!("asset source {url}")))?,
         };
         if response.status == 304 {
             current.fetched_at = Some(now.0);
+            current.updated_at = wanted.updated_at.or(current.updated_at);
             db.put_asset(&current)?;
             forget_geo_fallback(&db, url)?;
             return Ok(None);
@@ -920,6 +931,10 @@ impl Core {
                 "asset",
                 "error-asset-size",
             )]));
+        }
+        // USUB §4.12: a file with another hash is discarded (the held copy stays in use)
+        if wanted.sha256.as_deref().is_some_and(|s| s != crate::assets::sha256_hex(body)) {
+            return Err(CoreError::Invalid(vec![FieldIssue::new("asset", "error-asset-hash")]));
         }
         let bad = |_| CoreError::Invalid(vec![FieldIssue::new("asset", "error-asset-format")]);
         let tags = match current.asset.format {
@@ -942,6 +957,7 @@ impl Core {
             etag: etag(&response.headers),
             size: body.len() as u64,
             fetched_at: Some(now.0),
+            updated_at: wanted.updated_at,
             tags,
             cidrs: Vec::new(),
         }))
@@ -1728,8 +1744,8 @@ impl Core {
         db.set_kv(GEO_FALLBACK, &serde_json::to_string(&f)?)
     }
 
-    /// "Keep the files from <date>" after a failed update of `url`: its record counts as fresh, so the next try is
-    /// the next weekly check.
+    /// "Keep the files from <date>" after a failed download of `url`: its record counts as fresh; the next try is when
+    /// the provider asks again.
     pub async fn keep_geo(&self, url: &str, now: UnixSecs) -> Result<()> {
         let db = self.db();
         let Some(mut r) = db.assets()?.into_iter().find(|r| r.url.as_deref() == Some(url)) else {
@@ -2264,6 +2280,20 @@ fn provider_geo_files(db: &Store) -> Result<Vec<(GeoKind, String)>> {
         }
     }
     Ok(out)
+}
+
+/// The version the subscriptions naming provider geo file `url` ask for (the first one's, as for the file itself).
+fn provider_geo_version(db: &Store, url: &str) -> Result<Option<crate::routing::GeoFileVersion>> {
+    for g in db.groups()? {
+        let GroupKind::Subscription(s) = &g.kind else { continue };
+        let Some(r) = &s.provider.routing else { continue };
+        for kind in [GeoKind::GeoIp, GeoKind::GeoSite] {
+            if r.geo_files.url(kind) == Some(url) {
+                return Ok(Some(r.geo_files.version(kind).clone()));
+            }
+        }
+    }
+    Ok(None)
 }
 
 /// Geo tags a server's routing and provider DNS name.

@@ -92,6 +92,7 @@ fn settings_and_assets_round_trip() {
         etag: None,
         size: 1,
         fetched_at: Some(5),
+        updated_at: None,
         tags: vec!["ir".into()],
         cidrs: Vec::new(),
     };

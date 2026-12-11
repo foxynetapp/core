@@ -168,6 +168,7 @@ pub fn srs_record(dat: &[u8], kind: GeoKind, tag: &str) -> Result<(crate::assets
         etag: None,
         size: srs.len() as u64,
         fetched_at: None,
+        updated_at: None,
         tags: vec![tag.into()],
         cidrs,
     };

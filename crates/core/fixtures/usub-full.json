@@ -20,7 +20,7 @@
     "plan": "Pro 100 GB",
     "panelUrl": "https://my.example.com/account",
     "renewUrl": "https://my.example.com/renew",
-    "loginUrl": "https://panel.example.com/.well-known/oauth-authorization-server",
+    "loginUrl": "https://panel.example.com/.well-known/oauth-authorization-server/usub",
     "backups": ["https://sub2.example.net/s/EXAMPLETOKEN", "https://sub.example.org/s/EXAMPLETOKEN"],
     "credentials": {
       "vless": { "id": "00000000-0000-4000-8000-000000000001" },
@@ -87,6 +87,7 @@
         "exitCountry": "DE",
         "entryCountry": "IR",
         "trafficMultiplier": 2,
+        "loadPercent": 73,
         "status": "STATUS_MAINTENANCE",
         "statusMessage": "Back at 03:00 UTC",
         "statusUntil": "1796180400"

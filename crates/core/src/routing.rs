@@ -23,9 +23,36 @@ pub struct Routing {
 pub struct GeoFiles {
     pub geoip: Option<String>,
     pub geosite: Option<String>,
+    pub geoip_version: GeoFileVersion,
+    pub geosite_version: GeoFileVersion,
+}
+
+/// What the provider says about a geo file's current content. A file is downloaded again only when this asks for it
+/// (`Core::due`): no age-based re-checks.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct GeoFileVersion {
+    /// Unix seconds of the last content change (USUB `RuleSet.updated_at`, Happ/INCY `LastUpdated`).
+    pub updated_at: Option<i64>,
+    /// Lower-case hex SHA-256 the file must have (USUB `RuleSet.sha256`).
+    pub sha256: Option<String>,
+}
+
+impl GeoFileVersion {
+    /// Whether a held copy (downloaded for `held_updated_at`, with hash `held_sha256`) must be replaced.
+    pub fn wants_update(&self, held_updated_at: Option<i64>, held_sha256: &str) -> bool {
+        self.updated_at.is_some_and(|t| held_updated_at.is_none_or(|h| t > h)) || self.sha256.as_deref().is_some_and(|s| s != held_sha256)
+    }
 }
 
 impl GeoFiles {
+    pub fn version(&self, kind: GeoKind) -> &GeoFileVersion {
+        match kind {
+            GeoKind::GeoIp => &self.geoip_version,
+            GeoKind::GeoSite => &self.geosite_version,
+        }
+    }
+
     pub fn url(&self, kind: GeoKind) -> Option<&str> {
         match kind {
             GeoKind::GeoIp => self.geoip.as_deref(),
@@ -664,5 +691,22 @@ mod tests {
         let (r, loss) = routing.ip_routes(&geo, &["0.0.0.0/0".into()], &[]);
         assert!(loss.coarsened && r.len() <= MAX_ROUTES_V4, "{}", r.len());
         assert!(r.contains(&"96.0.0.0/6".to_string()) && r.contains(&"101.0.0.0/8".to_string()), "{r:?}");
+    }
+}
+
+#[cfg(test)]
+mod geo_version_tests {
+    use super::GeoFileVersion;
+
+    #[test]
+    fn wants_update() {
+        let v = |t: Option<i64>, h: Option<&str>| GeoFileVersion { updated_at: t, sha256: h.map(str::to_string) };
+        assert!(!v(None, None).wants_update(None, "a"), "nothing asked");
+        assert!(v(Some(5), None).wants_update(None, "a"), "a version appears");
+        assert!(!v(Some(5), None).wants_update(Some(5), "a"));
+        assert!(v(Some(6), None).wants_update(Some(5), "a"));
+        assert!(!v(Some(4), None).wants_update(Some(5), "a"), "older is ignored");
+        assert!(v(None, Some("b")).wants_update(Some(5), "a"), "another hash");
+        assert!(!v(None, Some("a")).wants_update(None, "a"));
     }
 }

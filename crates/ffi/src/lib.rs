@@ -461,6 +461,7 @@ impl FoxyCore {
                 etag: None,
                 size: bytes.len() as u64,
                 fetched_at: None,
+                updated_at: None,
                 tags: foxy_core::geo::dat_tags(&bytes).unwrap_or_default(),
                 cidrs: Vec::new(),
             }))?;

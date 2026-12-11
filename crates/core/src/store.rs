@@ -123,6 +123,8 @@ const MIGRATIONS: &[&str] = &[
         fetched_at INTEGER NOT NULL,
         PRIMARY KEY (group_id, dark)
     );",
+    // 8: a provider geo file's version it was downloaded for (USUB `updated_at`, Happ `LastUpdated`)
+    "ALTER TABLE assets ADD COLUMN updated_at INTEGER;",
 ];
 
 /// A stored logo (or favicon) and what revalidates it.
@@ -525,7 +527,7 @@ impl Store {
     /// Inserts or replaces by sha256 (the role is stored as JSON in `kind`).
     pub fn put_asset(&self, a: &AssetRecord) -> Result<()> {
         self.conn.execute(
-            "INSERT OR REPLACE INTO assets (sha256, kind, url, etag, size, fetched_at, tags, cidrs) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT OR REPLACE INTO assets (sha256, kind, url, etag, size, fetched_at, tags, cidrs, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 a.asset.sha256,
                 serde_json::to_string(&(a.asset.format, &a.role))?,
@@ -534,7 +536,8 @@ impl Store {
                 a.size as i64,
                 a.fetched_at,
                 serde_json::to_string(&a.tags)?,
-                serde_json::to_string(&a.cidrs)?
+                serde_json::to_string(&a.cidrs)?,
+                a.updated_at
             ],
         )?;
         Ok(())
@@ -548,7 +551,7 @@ impl Store {
     /// Newest first.
     pub fn assets(&self) -> Result<Vec<AssetRecord>> {
         let mut st = self.conn.prepare(
-            "SELECT sha256, kind, url, etag, size, fetched_at, tags, cidrs FROM assets ORDER BY COALESCE(fetched_at, 0) DESC, rowid DESC",
+            "SELECT sha256, kind, url, etag, size, fetched_at, tags, cidrs, updated_at FROM assets ORDER BY COALESCE(fetched_at, 0) DESC, rowid DESC",
         )?;
         let rows = st
             .query_map([], |r| {
@@ -561,11 +564,12 @@ impl Store {
                     r.get(5)?,
                     r.get::<_, String>(6)?,
                     r.get::<_, String>(7)?,
+                    r.get(8)?,
                 ))
             })?
             .collect::<Result<Vec<_>, _>>()?;
         rows.into_iter()
-            .map(|(sha256, kind, url, etag, size, fetched_at, tags, cidrs)| {
+            .map(|(sha256, kind, url, etag, size, fetched_at, tags, cidrs, updated_at)| {
                 let (format, role) = serde_json::from_str(&kind)?;
                 Ok(AssetRecord {
                     asset: AssetRef { sha256, format },
@@ -574,6 +578,7 @@ impl Store {
                     etag,
                     size: size as u64,
                     fetched_at,
+                    updated_at,
                     tags: serde_json::from_str(&tags)?,
                     cidrs: serde_json::from_str(&cidrs)?,
                 })

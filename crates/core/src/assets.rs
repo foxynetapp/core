@@ -140,6 +140,9 @@ pub struct AssetRecord {
     pub etag: Option<String>,
     pub size: u64,
     pub fetched_at: Option<i64>,
+    /// A provider file: the provider's `updated_at` this copy was downloaded for ([`crate::routing::GeoFileVersion`]).
+    #[serde(default)]
+    pub updated_at: Option<i64>,
     /// Tags inside the file (for form pickers and validation).
     pub tags: Vec<String>,
     /// A GeoIp `.srs`: the tag's ranges ([`SrsAsset::cidrs`]).

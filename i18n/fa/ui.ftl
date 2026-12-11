@@ -425,6 +425,9 @@ usub-dismiss = بستن
 usub-status-recommended = پیشنهادی
 usub-status-deprecated = در حال کنار رفتن
 usub-status-maintenance = در دست تعمیر
+usub-status-new = جدید
+usub-load = ٪{ $p }
+usub-load-a11y = بار سرور { $p } درصد
 usub-members = { $n ->
         [one] { $n } سرور
        *[other] { $n } سرور
@@ -503,6 +506,7 @@ ui-sort-lat-up = تأخیر، کم به زیاد
 ui-sort-lat-down = تأخیر، زیاد به کم
 ui-sort-name-up = نام، الف تا ی
 ui-sort-name-down = نام، ی تا الف
+ui-sort-load-up = بار، کم به زیاد
 ui-no-match = هیچ سروری با این فیلترها جور نیست.
 ui-clear-filters = پاک کردن فیلترها
 # new
@@ -1791,6 +1795,8 @@ ui-geo-failed = دانلود { $file } ممکن نشد: { $why }
 ui-geo-default-note = با فایل‌های geo پیش‌فرض، قانون‌هایی که برچسبشان در آن‌ها نیست نادیده گرفته می‌شوند.
 ui-geo-getting = در حال دریافت فایل‌های مسیریابی…
 ui-geo-processing = در حال پردازش…
+ui-geo-updating = در حال به‌روزرسانی فایل‌های مسیریابی…
+ui-geo-update-failed = به‌روزرسانی فایل‌های مسیریابی انجام نشد؛ همان فایل‌های قبلی استفاده می‌شوند.
 ui-geo-retry = تلاش دوباره برای دانلود
 ui-geo-use-default = استفاده از فایل‌های پیش‌فرض
 ui-geo-update-title = فایل‌های مسیریابی به‌روز نشدند

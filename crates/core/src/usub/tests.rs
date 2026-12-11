@@ -97,6 +97,8 @@ fn full_example_imports() {
     assert_eq!(relay.display.entry_country.as_deref(), Some("IR"));
     assert_eq!(relay.display.traffic_multiplier, Some(2.0));
     assert_eq!(relay.display.status, ServerStatus::Maintenance);
+    assert_eq!(relay.display.load_percent, Some(73));
+    assert_eq!(v.display.load_percent, None, "not sent = nothing shown");
     // every row is kept; what this app can't run says why
     for id in ["us-nyc-socks", "us-nyc-https", "sg-sin-naive", "ca-tor-ssh"] {
         assert!(by(id).display.unusable.is_none(), "{id}: {:?}", by(id).display.unusable);

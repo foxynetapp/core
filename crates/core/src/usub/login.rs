@@ -50,8 +50,9 @@ pub fn login_url(input: &str) -> Result<(String, String), Reject> {
     if !host_ok || input.contains("://") {
         return Err(Reject("enter a provider address like example.com".into()));
     }
-    let issuer = format!("https://{}", input.to_ascii_lowercase());
-    Ok((format!("{issuer}{WELL_KNOWN}"), issuer))
+    // §10.2: a provider address means the USUB authorization server at `/usub`; no other well-known path is tried
+    let host = input.to_ascii_lowercase();
+    Ok((format!("https://{host}{WELL_KNOWN}/usub"), format!("https://{host}/usub")))
 }
 
 /// A plain GET for login (no redirects, JSON, no cookies).
@@ -352,19 +353,21 @@ mod tests {
 
     #[test]
     fn discovery_and_pkce() {
-        assert_eq!(login_url("panel.example.com").unwrap(), ("https://panel.example.com/.well-known/oauth-authorization-server".into(), "https://panel.example.com".into()));
+        assert_eq!(login_url("panel.example.com").unwrap(), ("https://panel.example.com/.well-known/oauth-authorization-server/usub".into(), "https://panel.example.com/usub".into()));
+        assert_eq!(login_url("https://panel.example.com/.well-known/oauth-authorization-server").unwrap().1, "https://panel.example.com", "a pasted login URL names its own issuer");
         assert_eq!(login_url("https://panel.example.com/.well-known/oauth-authorization-server/t1").unwrap().1, "https://panel.example.com/t1");
         assert!(login_url("https://panel.example.com/other").is_err());
         let (lu, iss) = login_url("panel.example.com").unwrap();
-        let m = metadata(&lu, &iss, &meta_resp("https://panel.example.com")).unwrap();
+        assert!(metadata(&lu, &iss, &meta_resp("https://panel.example.com")).is_err(), "the root issuer isn't the USUB one");
+        let m = metadata(&lu, &iss, &meta_resp("https://panel.example.com/usub")).unwrap();
         assert_eq!(m.host(), "panel.example.com");
         assert!(metadata(&lu, &iss, &meta_resp("https://evil.example.com")).is_err());
-        let mut other = meta_resp("https://panel.example.com");
-        other.body = String::from_utf8(other.body).unwrap().replace("panel.example.com/oauth/token", "evil.example.com/oauth/token").into_bytes();
+        let mut other = meta_resp("https://panel.example.com/usub");
+        other.body = String::from_utf8(other.body).unwrap().replace("panel.example.com/usub/oauth/token", "evil.example.com/usub/oauth/token").into_bytes();
         assert!(metadata(&lu, &iss, &other).is_err());
         let p = Pending::new(m, "net.foxynet.foxy", "http://127.0.0.1:49152/callback", &[1; 64], None, "Laptop").unwrap();
         let url = p.authorize_url();
-        assert!(url.starts_with("https://panel.example.com/oauth/authorize?response_type=code&client_id=net%2Efoxynet%2Efoxy"));
+        assert!(url.starts_with("https://panel.example.com/usub/oauth/authorize?response_type=code&client_id=net%2Efoxynet%2Efoxy"));
         assert!(url.contains("&code_challenge_method=S256"));
         // RFC 7636 appendix B shape: challenge = BASE64URL(SHA256(verifier))
         assert!(url.contains(&format!("code_challenge={}", b64url(&sha2::Sha256::digest(p.verifier.as_bytes())))));
@@ -372,11 +375,11 @@ mod tests {
         assert!(Pending::new(p.meta.clone(), "a", "http://localhost:1/cb", &[1; 64], None, "").is_err());
         assert!(Pending::new(p.meta.clone(), "a", "net.foxynet.foxy:/oauth", &[1; 64], None, "").is_ok());
         // callback: state and iss must match
-        let iss = enc("https://panel.example.com");
+        let iss = enc("https://panel.example.com/usub");
         assert!(p.callback(&format!("http://127.0.0.1:49152/callback?code=C&state={}", p.state)).is_err());
         assert!(p.callback(&format!("http://127.0.0.1:49152/callback?code=C&state=x&iss={iss}")).is_err());
         let t = p.callback(&format!("http://127.0.0.1:49152/callback?code=C&state={}&iss={iss}", p.state)).unwrap();
-        assert_eq!((t.method.as_str(), t.url.as_str()), ("POST", "https://panel.example.com/oauth/token"));
+        assert_eq!((t.method.as_str(), t.url.as_str()), ("POST", "https://panel.example.com/usub/oauth/token"));
         assert!(t.body.as_deref().unwrap().contains("code_verifier=") && t.body.as_deref().unwrap().contains("usub_label=Laptop"));
         assert!(p.callback(&format!("http://127.0.0.1:49152/callback?error=access_denied&state={}&iss={iss}", p.state)).unwrap_err().0.contains("cancelled"));
     }
