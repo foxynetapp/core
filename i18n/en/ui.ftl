@@ -1346,6 +1346,7 @@ ui-geo-close-note = You can close this sheet: the download goes on, and Connect 
 ui-geo-failed = Couldn't download { $file }: { $why }
 ui-geo-default-note = With the default geo files, rules naming tags they don't have are skipped.
 ui-geo-getting = Getting routing files…
+ui-geo-processing = Processing…
 ui-geo-retry = Retry download
 ui-geo-use-default = Use default files
 ui-geo-update-title = Routing files didn't update

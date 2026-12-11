@@ -1783,6 +1783,7 @@ ui-geo-close-note = می‌توانید این صفحه را ببندید: دا�
 ui-geo-failed = دانلود { $file } ممکن نشد: { $why }
 ui-geo-default-note = با فایل‌های geo پیش‌فرض، قانون‌هایی که برچسبشان در آن‌ها نیست نادیده گرفته می‌شوند.
 ui-geo-getting = در حال دریافت فایل‌های مسیریابی…
+ui-geo-processing = در حال پردازش…
 ui-geo-retry = تلاش دوباره برای دانلود
 ui-geo-use-default = استفاده از فایل‌های پیش‌فرض
 ui-geo-update-title = فایل‌های مسیریابی به‌روز نشدند
