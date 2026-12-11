@@ -1307,3 +1307,31 @@ fn usub_protocol_without_module_is_unusable() {
     assert_eq!(t.protocol, "tor");
     assert!(t.display.unusable.as_deref().is_some_and(|r| r.contains("isn't supported")), "{:?}", t.display.unusable);
 }
+
+#[test]
+fn the_editors_test_plans_a_draft_like_test_all() {
+    use crate::generate::ProbeEngine;
+    let (c, _) = core();
+    block_on(async {
+        let draft = |protocol: &str, host: &str| {
+            let mut v = module(protocol).unwrap().template();
+            v["host"] = host.into();
+            if protocol == "vless" {
+                v["id"] = "b831381d-6324-4d53-ad4f-8cda48b30811".into();
+            } else {
+                (v["username"], v["password"]) = ("u".into(), "p".into());
+            }
+            v
+        };
+        // no real-delay probe: a TCP connect, not a failure
+        let g = c.probe_plan_draft("sstp", &draft("sstp", "sstp.example.com"), None, true).await.unwrap();
+        assert_eq!((g[0].engine, g[0].servers[0].method), (ProbeEngine::Direct, Some(foxy_module::LatencyMethod::TcpConnect)));
+        assert_eq!(g[0].servers[0].host, "sstp.example.com");
+        // a proxy: real delay on the connect engine, as server 0
+        let g = c.probe_plan_draft("vless", &draft("vless", "v.example.com"), None, true).await.unwrap();
+        assert_eq!((g[0].engine, g[0].servers[0].tag.as_deref()), (ProbeEngine::SingBox, Some("p-0")));
+        // field issues come back as Invalid
+        let Err(CoreError::Invalid(issues)) = c.probe_plan_draft("vless", &draft("vless", ""), None, true).await else { panic!() };
+        assert!(issues.iter().any(|i| i.field == "/host"));
+    });
+}

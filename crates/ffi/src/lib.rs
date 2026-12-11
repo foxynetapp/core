@@ -242,6 +242,12 @@ impl FoxyCore {
         json(&block_on(self.core.probe_plan(&ids, None, real_delay))?)
     }
 
+    /// The editor's Test: `probe_plan` for an unsaved draft (server id 0), as JSON; `Invalid` lists field issues.
+    pub fn probe_plan_draft(&self, protocol: String, data_json: String, real_delay: bool) -> Result<String, FoxyError> {
+        let data: serde_json::Value = parse(&data_json)?;
+        json(&block_on(self.core.probe_plan_draft(&protocol, &data, None, real_delay))?)
+    }
+
     /// The Share sheet's model for one server (`share::ShareOptions`).
     pub fn share_options(&self, id: i64) -> Result<String, FoxyError> {
         json(&block_on(self.core.share_options(ServerId(id)))?)

@@ -1408,6 +1408,27 @@ impl Core {
         generate::probe(protocol, &data, &chain, physical_if)
     }
 
+    /// The editor's Test: [`Core::probe_plan`] for an unsaved draft (tagged `p-0`, id 0), without saving, so it
+    /// is measured as a test-all would: real delay on the connect engine, else TCP connect or ICMP. Fails with
+    /// `Invalid` listing every field issue.
+    pub async fn probe_plan_draft(
+        &self,
+        protocol: &str,
+        data: &Value,
+        physical_if: Option<&str>,
+        real_delay: bool,
+    ) -> Result<Vec<generate::ProbeGroup>> {
+        let m = module(protocol)?;
+        let issues = m.validate(data);
+        if !issues.is_empty() {
+            return Err(CoreError::Invalid(issues));
+        }
+        let chain = chain(&self.db(), "", protocol, data, None).map_err(|e| e.to_string());
+        let data = ModuleData { version: m.data_version(), value: data.clone() };
+        let server = generate::ProbeServer { id: ServerId(0), protocol: protocol.into(), data, chain };
+        Ok(generate::probe_plan(&[server], physical_if, real_delay))
+    }
+
     /// Host and port of a draft (the plain reachability check of a draft test, and the failure diagnosis).
     /// With a dialer, the chain's last hop: the only host this device may contact.
     pub async fn draft_endpoint(&self, protocol: &str, data: &Value) -> Result<(String, u16)> {
