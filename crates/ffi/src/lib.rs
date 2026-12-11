@@ -237,15 +237,20 @@ impl FoxyCore {
 
     /// A "test all" of these servers, as JSON: core's `generate::ProbeGroup` list, groups in the order they run.
     /// `real_delay` false: a TCP connect or ICMP echo for each. Configs hold credentials (keep in memory).
-    pub fn probe_plan(&self, servers: Vec<i64>, real_delay: bool) -> Result<String, FoxyError> {
+    /// `ips_json`: host name to addresses, as the shell resolved them with the server lookup setting (the targets'
+    /// hosts and the test URL's); `{}` until it has them (the plan lists the hosts).
+    pub fn probe_plan(&self, servers: Vec<i64>, real_delay: bool, ips_json: String) -> Result<String, FoxyError> {
         let ids: Vec<ServerId> = servers.into_iter().map(ServerId).collect();
-        json(&block_on(self.core.probe_plan(&ids, None, real_delay))?)
+        let ips = parse(&ips_json)?;
+        json(&block_on(self.core.probe_plan(&ids, None, real_delay, &ips))?)
     }
 
     /// The editor's Test: `probe_plan` for an unsaved draft (server id 0), as JSON; `Invalid` lists field issues.
-    pub fn probe_plan_draft(&self, protocol: String, data_json: String, real_delay: bool) -> Result<String, FoxyError> {
+    /// `group`: the draft's group (its routing decides the engine, as for a connect).
+    pub fn probe_plan_draft(&self, protocol: String, data_json: String, group: i64, real_delay: bool, ips_json: String) -> Result<String, FoxyError> {
         let data: serde_json::Value = parse(&data_json)?;
-        json(&block_on(self.core.probe_plan_draft(&protocol, &data, None, real_delay))?)
+        let ips = parse(&ips_json)?;
+        json(&block_on(self.core.probe_plan_draft(&protocol, &data, GroupId(group), None, real_delay, &ips))?)
     }
 
     /// The Share sheet's model for one server (`share::ShareOptions`).
@@ -679,6 +684,18 @@ fn step_json(step: Step) -> serde_json::Value {
 #[uniffi::export]
 pub fn catalog(locale: String) -> Option<String> {
     Core::catalog(&locale).map(str::to_owned)
+}
+
+/// An RFC 8484 query body for `name` (A, or AAAA when `ipv6`); `None` for a name DoH can't ask (`resolver::doh_query`).
+#[uniffi::export]
+pub fn doh_query(name: String, ipv6: bool) -> Option<Vec<u8>> {
+    foxy_core::resolver::doh_query(&name, ipv6)
+}
+
+/// The addresses in a DoH answer; `None` for a malformed answer or an error (`resolver::doh_answers`).
+#[uniffi::export]
+pub fn doh_answers(msg: Vec<u8>) -> Option<Vec<String>> {
+    foxy_core::resolver::doh_answers(&msg).map(|v| v.iter().map(ToString::to_string).collect())
 }
 
 /// Server host names the runner resolves before every attempt (`resolver::plan_hosts`); `plan_json` is a

@@ -1354,14 +1354,43 @@ fn the_editors_test_plans_a_draft_like_test_all() {
             v
         };
         // no real-delay probe: a TCP connect, not a failure
-        let g = c.probe_plan_draft("sstp", &draft("sstp", "sstp.example.com"), None, true).await.unwrap();
+        let g = c.probe_plan_draft("sstp", &draft("sstp", "sstp.example.com"), MY_SERVERS, None, true, &Default::default()).await.unwrap();
         assert_eq!((g[0].engine, g[0].servers[0].method), (ProbeEngine::Direct, Some(foxy_module::LatencyMethod::TcpConnect)));
         assert_eq!(g[0].servers[0].host, "sstp.example.com");
         // a proxy: real delay on the connect engine, as server 0
-        let g = c.probe_plan_draft("vless", &draft("vless", "v.example.com"), None, true).await.unwrap();
+        let g = c.probe_plan_draft("vless", &draft("vless", "v.example.com"), MY_SERVERS, None, true, &Default::default()).await.unwrap();
         assert_eq!((g[0].engine, g[0].servers[0].tag.as_deref()), (ProbeEngine::SingBox, Some("p-0")));
         // field issues come back as Invalid
-        let Err(CoreError::Invalid(issues)) = c.probe_plan_draft("vless", &draft("vless", ""), None, true).await else { panic!() };
+        let Err(CoreError::Invalid(issues)) = c.probe_plan_draft("vless", &draft("vless", ""), MY_SERVERS, None, true, &Default::default()).await else { panic!() };
         assert!(issues.iter().any(|i| i.field == "/host"));
+    });
+}
+
+#[test]
+fn a_probe_follows_the_connect_without_a_rule_set() {
+    use crate::generate::ProbeEngine;
+    let (c, _) = core();
+    block_on(async {
+        let mut st = c.settings().await.unwrap();
+        st.routing = crate::routing::Routing::from_xray(&serde_json::json!({ "rules": [
+            { "domain": ["geosite:category-ir"], "outboundTag": "direct" }, { "ip": ["geoip:ir"], "outboundTag": "direct" }
+        ]})).0;
+        c.save_settings(&st).await.unwrap();
+        let mut v = module("vless").unwrap().template();
+        (v["host"], v["id"]) = ("v.example.com".into(), "b831381d-6324-4d53-ad4f-8cda48b30811".into());
+        let ips = Default::default();
+        // no rule sets yet: a connect routes on Xray with the .dat, and so does the probe
+        let g = c.probe_plan_draft("vless", &v, MY_SERVERS, None, true, &ips).await.unwrap();
+        assert_eq!(g[0].engine, ProbeEngine::Xray);
+        // converted: sing-box carries it, its rule sets found
+        register_geo(&c).await;
+        let g = c.probe_plan_draft("vless", &v, MY_SERVERS, None, true, &ips).await.unwrap();
+        assert_eq!(g[0].engine, ProbeEngine::SingBox);
+        // and the connect agrees: its plan carries the rule sets, so sing-box runs it alone
+        let draft = ServerDraft { id: None, group: MY_SERVERS, name: "v".into(), protocol: "vless".into(), data: v, country: None, overrides: Overrides::default() };
+        let id = c.save_server(draft).await.unwrap();
+        let plan = c.connect_plan(ConnectTarget::Server(id)).await.unwrap();
+        let out = crate::generate::generate(&plan.servers[0], &plan.settings, &crate::plan::Slots::default()).unwrap();
+        assert!(out.sing_box.is_some() && out.xray.is_none());
     });
 }

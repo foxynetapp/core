@@ -1431,18 +1431,26 @@ impl Core {
         &self,
         protocol: &str,
         data: &Value,
+        group: GroupId,
         physical_if: Option<&str>,
         real_delay: bool,
+        ips: &generate::ServerIps,
     ) -> Result<Vec<generate::ProbeGroup>> {
         let m = module(protocol)?;
         let issues = m.validate(data);
         if !issues.is_empty() {
             return Err(CoreError::Invalid(issues));
         }
-        let chain = chain(&self.db(), "", protocol, data, None).map_err(|e| e.to_string());
+        let db = self.db();
+        let chain = chain(&db, "", protocol, data, None).map_err(|e| e.to_string());
         let data = ModuleData { version: m.data_version(), value: data.clone() };
-        let server = generate::ProbeServer { id: ServerId(0), protocol: protocol.into(), data, chain };
-        Ok(generate::probe_plan(&[server], physical_if, real_delay))
+        // the draft's group decides its routing (a user group's per-server overrides aren't saved yet)
+        let g = db.group(group)?;
+        let (layer, _) = effective_overrides(&g, &Overrides::default());
+        let routed = resolve(&db.settings()?, &layer, None);
+        let srs_missing = srs_missing(&db.assets()?, &geo_fallback(&db)?, routed, protocol, &data, &chain);
+        let server = generate::ProbeServer { id: ServerId(0), protocol: protocol.into(), data, chain, srs_missing };
+        Ok(generate::probe_plan(&[server], physical_if, real_delay, ips))
     }
 
     /// Host and port of a draft (the plain reachability check of a draft test, and the failure diagnosis).
@@ -1527,8 +1535,10 @@ impl Core {
         ids: &[ServerId],
         physical_if: Option<&str>,
         real_delay: bool,
+        ips: &generate::ServerIps,
     ) -> Result<Vec<generate::ProbeGroup>> {
         let db = self.db();
+        let (global, records, fallback) = (db.settings()?, db.assets()?, geo_fallback(&db)?);
         let mut servers: Vec<generate::ProbeServer> = Vec::with_capacity(ids.len());
         for &id in ids {
             if servers.iter().any(|s| s.id == id) {
@@ -1539,9 +1549,10 @@ impl Core {
                 r => r?,
             };
             let chain = chain(&db, &s.name, &s.protocol, &s.data.value, Some(s.id)).map_err(|e| e.to_string());
-            servers.push(generate::ProbeServer { id: s.id, protocol: s.protocol, data: s.data, chain });
+            let srs_missing = srs_missing(&records, &fallback, resolved(&db, &global, &s)?, &s.protocol, &s.data, &chain);
+            servers.push(generate::ProbeServer { id: s.id, protocol: s.protocol, data: s.data, chain, srs_missing });
         }
-        Ok(generate::probe_plan(&servers, physical_if, real_delay))
+        Ok(generate::probe_plan(&servers, physical_if, real_delay, ips))
     }
 
     /// The engine config that carries a subscription fetch made "through" something ([`FetchVia`]):
@@ -2387,6 +2398,22 @@ fn default_geo(r: &mut Resolved, fallback: &[String], records: &[AssetRecord]) {
     }
 }
 
+/// Whether a connect would run this server on Xray for want of a rule set ([`generate::ProbeServer::srs_missing`]).
+fn srs_missing(
+    records: &[AssetRecord],
+    fallback: &[String],
+    mut resolved: Resolved,
+    protocol: &str,
+    data: &ModuleData,
+    chain: &std::result::Result<Vec<ChainHop>, String>,
+) -> bool {
+    let Ok(chain) = chain else { return false };
+    default_geo(&mut resolved, fallback, records);
+    let s = PlanServer { id: ServerId(0), name: String::new(), protocol: protocol.into(), data: data.clone(), resolved, chain: chain.clone() };
+    // a file still downloading or converting: the connect waits for it, so the probe can't predict the engine better
+    geo_assets(records, std::slice::from_ref(&s)).map_or(true, |geo| !crate::routing::missing_srs(&s.resolved.routing.value, &geo).is_empty())
+}
+
 fn geo_assets(records: &[AssetRecord], servers: &[PlanServer]) -> Result<GeoAssets> {
     let mut geo = GeoAssets::default();
     // Limitation: one file per kind for the whole plan, so the first server naming a provider file decides; failover
@@ -2433,9 +2460,10 @@ fn geo_assets(records: &[AssetRecord], servers: &[PlanServer]) -> Result<GeoAsse
         .collect();
     for s in servers {
         // the engine that runs it, which options can change (a legacy VMess runs on sing-box, a pinned Hysteria2 on Xray)
-        let l3 = registry::module(&s.protocol)
+        let native = registry::module(&s.protocol)
             .is_some_and(|m| !matches!(m.outbound(&s.data.value), Ok(foxy_module::Outbound::Xray(_))));
-        if !l3 {
+        // one Xray can also carry runs on sing-box when its rule sets are here, else on Xray: none are required
+        if !native && !generate::sing_box_carries(&s.protocol, &s.data.value, &s.chain) {
             continue;
         }
         for (kind, tag) in plan_geo_tags(s) {
@@ -2456,12 +2484,13 @@ fn geo_assets(records: &[AssetRecord], servers: &[PlanServer]) -> Result<GeoAsse
                     asset: r.asset.clone(),
                     cidrs: r.cidrs.clone(),
                 }),
-                None => missing.push(MissingAsset {
+                None if native => missing.push(MissingAsset {
                     kind,
                     tag,
                     format: AssetFormat::Srs,
                     source,
                 }),
+                None => {}
             }
         }
     }

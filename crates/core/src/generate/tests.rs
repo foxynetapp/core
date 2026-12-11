@@ -870,7 +870,7 @@ fn hop_of(s: &PlanServer) -> ChainHop {
 }
 
 fn probe_server(s: &PlanServer) -> ProbeServer {
-    ProbeServer { id: s.id, protocol: s.protocol.clone(), data: s.data.clone(), chain: Ok(s.chain.clone()) }
+    ProbeServer { id: s.id, protocol: s.protocol.clone(), data: s.data.clone(), chain: Ok(s.chain.clone()), srs_missing: false }
 }
 
 /// The engine `generate` picked: sing-box alone, Xray (with or without a sing-box TUN in front), or neither (L3).
@@ -949,7 +949,7 @@ fn probe_plan_groups_by_engine_in_order_of_first_appearance() {
         templated(6, "amneziawg", "awg.example.com"),
         templated(7, "vless", "b.example.com"),
     ];
-    let groups = probe_plan(&list.iter().map(probe_server).collect::<Vec<_>>(), None, true);
+    let groups = probe_plan(&list.iter().map(probe_server).collect::<Vec<_>>(), None, true, &ServerIps::new());
     let shape: Vec<(ProbeEngine, Vec<i64>)> = groups.iter().map(|g| (g.engine, g.servers.iter().map(|s| s.id.0).collect())).collect();
     assert_eq!(shape, vec![
         (ProbeEngine::Direct, vec![1, 4]),
@@ -970,7 +970,7 @@ fn probe_plan_groups_by_engine_in_order_of_first_appearance() {
     assert_eq!(x["outbounds"][0]["tag"], "p-3");
     assert!(groups[3].servers[0].config.as_ref().unwrap().contains("[Interface]"));
     // TCP / ICMP only: no engine at all
-    let plain = probe_plan(&list.iter().map(probe_server).collect::<Vec<_>>(), None, false);
+    let plain = probe_plan(&list.iter().map(probe_server).collect::<Vec<_>>(), None, false, &ServerIps::new());
     assert_eq!(plain.len(), 1);
     assert_eq!(plain[0].engine, ProbeEngine::Direct);
     assert_eq!(plain[0].servers.iter().map(|s| s.method).collect::<Vec<_>>(), [
@@ -979,8 +979,33 @@ fn probe_plan_groups_by_engine_in_order_of_first_appearance() {
     ]);
     // a chain that can't be built is measured directly, with the reason
     let broken = ProbeServer { chain: Err("missing dialer".into()), ..probe_server(&list[1]) };
-    let g = probe_plan(&[broken], None, true);
+    let g = probe_plan(&[broken], None, true, &ServerIps::new());
     assert_eq!((g[0].engine, g[0].servers[0].note.as_deref()), (ProbeEngine::Direct, Some("missing dialer")));
+    // a rule set sing-box lacks: the probe follows the connect onto Xray
+    let g = probe_plan(&[ProbeServer { srs_missing: true, ..probe_server(&list[1]) }], None, true, &ServerIps::new());
+    assert_eq!(g[0].engine, ProbeEngine::Xray);
+}
+
+#[test]
+fn probes_dial_the_runners_addresses() {
+    let ips: ServerIps = [
+        ("a.example.com".to_string(), vec!["192.0.2.7".to_string()]),
+        ("cp.example.net".to_string(), vec!["192.0.2.9".to_string()]),
+        ("dead.example".to_string(), vec![]),
+    ].into();
+    let sb_server = probe_server(&templated(2, "vless", "a.example.com"));
+    let g = probe_plan(std::slice::from_ref(&sb_server), None, true, &ips);
+    let v: Value = serde_json::from_str(g[0].config.as_ref().unwrap()).unwrap();
+    assert_eq!(v["dns"]["servers"][0]["type"], "hosts");
+    assert_eq!(v["dns"]["servers"][0]["predefined"]["a.example.com"][0], "192.0.2.7");
+    assert_eq!(v["dns"]["final"], "probe-dns");
+    assert!(v["dns"]["servers"][0]["predefined"].get("dead.example").is_none(), "an unresolved name isn't pinned to nothing");
+    assert_eq!(g[0].servers[0].hosts, ["a.example.com"]);
+    // Xray: dns.hosts, and the dialled outbound looks it up
+    let g = probe_plan(&[ProbeServer { srs_missing: true, ..sb_server }], None, true, &ips);
+    let v: Value = serde_json::from_str(g[0].config.as_ref().unwrap()).unwrap();
+    assert_eq!(v["dns"]["hosts"]["a.example.com"][0], "192.0.2.7");
+    assert_eq!(v["outbounds"][0]["streamSettings"]["sockopt"]["domainStrategy"], "UseIP");
 }
 
 #[test]
@@ -989,7 +1014,7 @@ fn a_chained_probe_names_its_hops_after_the_server() {
     let x: Vec<&PlanServer> = subs.iter().filter(|s| s.protocol == "vless").collect();
     let mut main = PlanServer { id: ServerId(9), ..x[0].clone() };
     main.chain = vec![hop_of(x[1])];
-    let groups = probe_plan(&[probe_server(&main), probe_server(&PlanServer { id: ServerId(10), ..x[2].clone() })], None, true);
+    let groups = probe_plan(&[probe_server(&main), probe_server(&PlanServer { id: ServerId(10), ..x[2].clone() })], None, true, &ServerIps::new());
     let v: Value = serde_json::from_str(groups[0].config.as_ref().unwrap()).unwrap();
     let tags: Vec<&str> = v["outbounds"].as_array().unwrap().iter().map(|o| o["tag"].as_str().unwrap()).collect();
     assert_eq!(tags, ["p-9", "p-9-chain-1", "p-10"]);
