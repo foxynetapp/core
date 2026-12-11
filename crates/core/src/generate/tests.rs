@@ -722,7 +722,11 @@ fn fetch_proxy_puts_a_password_socks_inbound_in_front() {
         let i = &v["inbounds"][0];
         assert_eq!(i["listen"], "127.0.0.1");
         match c.engine {
-            Engine::SingBox => assert_eq!((i["listen_port"].as_u64(), &i["users"][0]["password"]), (Some(4321), &"p".into())),
+            Engine::SingBox => {
+                assert_eq!((i["listen_port"].as_u64(), &i["users"][0]["password"]), (Some(4321), &"p".into()));
+                // Android can't reach sing-box's fallback resolver: a server name must resolve somewhere
+                assert_eq!(v["dns"]["final"], "probe-dns");
+            }
             _ => assert_eq!((i["port"].as_u64(), &i["settings"]["auth"]), (Some(4321), &"password".into())),
         }
         // the server's outbound, plus its ShadowTLS carrier when it has one
@@ -841,4 +845,153 @@ fn allow_lan_opens_the_local_ports_beside_the_tun() {
         }
     }
     assert!(xray_seen && sb_seen);
+}
+
+/// A server from its module's template with `host` set (`vless` gets a UUID; it then has a sing-box form).
+fn templated(id: i64, protocol: &str, host: &str) -> PlanServer {
+    let m = registry::module(protocol).unwrap();
+    let mut value = m.template();
+    value["host"] = host.into();
+    if protocol == "vless" {
+        value["id"] = "b831381d-6324-4d53-ad4f-8cda48b30811".into();
+    }
+    PlanServer {
+        id: ServerId(id),
+        name: format!("{protocol} {id}"),
+        protocol: protocol.into(),
+        data: ModuleData { version: m.data_version(), value },
+        resolved: resolve(&GlobalSettings::default(), &Overrides::default(), None),
+        chain: Vec::new(),
+    }
+}
+
+fn hop_of(s: &PlanServer) -> ChainHop {
+    ChainHop { id: s.id, name: s.name.clone(), protocol: s.protocol.clone(), data: s.data.clone() }
+}
+
+fn probe_server(s: &PlanServer) -> ProbeServer {
+    ProbeServer { id: s.id, protocol: s.protocol.clone(), data: s.data.clone(), chain: Ok(s.chain.clone()) }
+}
+
+/// The engine `generate` picked: sing-box alone, Xray (with or without a sing-box TUN in front), or neither (L3).
+fn connect_engine(g: &Generated) -> Option<Engine> {
+    match (&g.xray, &g.sing_box) {
+        (Some(_), _) => Some(Engine::Xray),
+        (None, Some(_)) => Some(Engine::SingBox),
+        _ => None,
+    }
+}
+
+#[test]
+fn probe_and_connect_pick_the_same_engine_in_every_traffic_mode() {
+    let (geo, _) = fixture_geo();
+    let sb_vless = templated(100, "vless", "sb.example.com");
+    assert!(registry::module("vless").unwrap().outbound_sing_box(&sb_vless.data.value).unwrap().is_some(), "the template has a sing-box form");
+    let mut all: Vec<PlanServer> = subscription_servers(&GlobalSettings::default()).into_iter().map(|(_, s)| s).collect();
+    all.push(sb_vless);
+    for mode in [TrafficMode::Tun, TrafficMode::LocalProxy] {
+        for s in &all {
+            let mut s = s.clone();
+            s.resolved.traffic_mode.value = mode;
+            let g = generate(&s, &settings(geo.clone()), &slots()).unwrap();
+            let p = probe(&s.protocol, &s.data, &s.chain, None).unwrap();
+            if let Some(e) = connect_engine(&g) {
+                assert_eq!(e, p.engine, "{} in {mode:?}", s.name);
+            }
+        }
+    }
+}
+
+#[test]
+fn a_chain_runs_on_sing_box_when_every_hop_has_a_sing_box_form() {
+    let (geo, _) = fixture_geo();
+    let mut main = templated(1, "vless", "exit.example.com");
+    main.chain = vec![hop_of(&templated(2, "vless", "inner.example.com")), hop_of(&templated(3, "vless", "outer.example.com"))];
+    main.resolved.traffic_mode.value = TrafficMode::LocalProxy;
+    let mut sl = slots();
+    sl.server_ips.insert("outer.example.com".into(), vec!["198.51.100.7".into()]);
+    let g = generate(&main, &settings(geo.clone()), &sl).unwrap();
+    assert!(g.xray.is_none());
+    let sb: Value = serde_json::from_str(g.sing_box.as_ref().unwrap()).unwrap();
+    let ob = |tag: &str| sb["outbounds"].as_array().unwrap().iter().find(|o| o["tag"] == tag).cloned().unwrap();
+    let (p, c1, c2) = (ob("proxy"), ob("proxy-chain-1"), ob("proxy-chain-2"));
+    assert_eq!((p["detour"].as_str(), c1["detour"].as_str()), (Some("proxy-chain-1"), Some("proxy-chain-2")));
+    // only the last hop leaves this device: bound and pinned
+    assert!(c2.get("detour").is_none() && p.get("bind_interface").is_none());
+    assert_eq!(c2["bind_interface"], "Ethernet");
+    assert_eq!(c2["domain_resolver"], "server-hosts");
+    assert!(sb["inbounds"].as_array().unwrap().iter().all(|i| i["type"] == "mixed"), "local proxy mode: no TUN");
+    // the probe takes the same path
+    let p = probe(&main.protocol, &main.data, &main.chain, Some("Wi-Fi")).unwrap();
+    assert_eq!(p.engine, Engine::SingBox);
+    let v: Value = serde_json::from_str(&p.config).unwrap();
+    assert_eq!(v["outbounds"][0]["detour"], "proxy-chain-1");
+    assert_eq!(v["outbounds"][2]["bind_interface"], "Wi-Fi");
+    // one hop without a sing-box form keeps the whole chain on Xray
+    let xray_hop = subscription_servers(&GlobalSettings::default()).into_iter().find(|(_, s)| s.protocol == "vless").unwrap().1;
+    main.chain[1] = hop_of(&xray_hop);
+    let g = generate(&main, &settings(geo), &sl).unwrap();
+    assert!(g.xray.is_some());
+    assert_eq!(probe(&main.protocol, &main.data, &main.chain, None).unwrap().engine, Engine::Xray);
+}
+
+#[test]
+fn probe_plan_groups_by_engine_in_order_of_first_appearance() {
+    let subs: Vec<PlanServer> = subscription_servers(&GlobalSettings::default()).into_iter().map(|(_, s)| s).collect();
+    let xray_vless = subs.iter().find(|s| s.protocol == "vless").unwrap();
+    let wg = subs.iter().find(|s| s.protocol == "wireguard").unwrap();
+    let list = [
+        templated(1, "sstp", "sstp.example.com"),
+        templated(2, "vless", "a.example.com"),
+        PlanServer { id: ServerId(3), ..xray_vless.clone() },
+        templated(4, "l2tp", "l2tp.example.com"),
+        PlanServer { id: ServerId(5), ..wg.clone() },
+        templated(6, "amneziawg", "awg.example.com"),
+        templated(7, "vless", "b.example.com"),
+    ];
+    let groups = probe_plan(&list.iter().map(probe_server).collect::<Vec<_>>(), None, true);
+    let shape: Vec<(ProbeEngine, Vec<i64>)> = groups.iter().map(|g| (g.engine, g.servers.iter().map(|s| s.id.0).collect())).collect();
+    assert_eq!(shape, vec![
+        (ProbeEngine::Direct, vec![1, 4]),
+        (ProbeEngine::SingBox, vec![2, 5, 7]),
+        (ProbeEngine::Xray, vec![3]),
+        (ProbeEngine::AmneziaWg, vec![6]),
+    ]);
+    let direct = &groups[0].servers;
+    assert_eq!((direct[0].method, direct[1].method), (Some(LatencyMethod::TcpConnect), Some(LatencyMethod::Icmp)));
+    assert_eq!((direct[0].host.as_str(), direct[1].host.as_str()), ("sstp.example.com", "l2tp.example.com"));
+    // one config per engine group, every server its own tag
+    let sb: Value = serde_json::from_str(groups[1].config.as_ref().unwrap()).unwrap();
+    let tags = |k: &str| sb[k].as_array().unwrap().iter().map(|o| o["tag"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+    assert_eq!(tags("outbounds"), ["p-2", "p-7"]);
+    assert_eq!(tags("endpoints"), ["p-5"], "WireGuard stays on its sing-box endpoint");
+    assert_eq!(groups[1].servers.iter().map(|s| s.tag.clone().unwrap()).collect::<Vec<_>>(), ["p-2", "p-5", "p-7"]);
+    let x: Value = serde_json::from_str(groups[2].config.as_ref().unwrap()).unwrap();
+    assert_eq!(x["outbounds"][0]["tag"], "p-3");
+    assert!(groups[3].servers[0].config.as_ref().unwrap().contains("[Interface]"));
+    // TCP / ICMP only: no engine at all
+    let plain = probe_plan(&list.iter().map(probe_server).collect::<Vec<_>>(), None, false);
+    assert_eq!(plain.len(), 1);
+    assert_eq!(plain[0].engine, ProbeEngine::Direct);
+    assert_eq!(plain[0].servers.iter().map(|s| s.method).collect::<Vec<_>>(), [
+        Some(LatencyMethod::TcpConnect), Some(LatencyMethod::TcpConnect), Some(LatencyMethod::TcpConnect),
+        Some(LatencyMethod::Icmp), Some(LatencyMethod::Icmp), Some(LatencyMethod::Icmp), Some(LatencyMethod::TcpConnect),
+    ]);
+    // a chain that can't be built is measured directly, with the reason
+    let broken = ProbeServer { chain: Err("missing dialer".into()), ..probe_server(&list[1]) };
+    let g = probe_plan(&[broken], None, true);
+    assert_eq!((g[0].engine, g[0].servers[0].note.as_deref()), (ProbeEngine::Direct, Some("missing dialer")));
+}
+
+#[test]
+fn a_chained_probe_names_its_hops_after_the_server() {
+    let subs: Vec<PlanServer> = subscription_servers(&GlobalSettings::default()).into_iter().map(|(_, s)| s).collect();
+    let x: Vec<&PlanServer> = subs.iter().filter(|s| s.protocol == "vless").collect();
+    let mut main = PlanServer { id: ServerId(9), ..x[0].clone() };
+    main.chain = vec![hop_of(x[1])];
+    let groups = probe_plan(&[probe_server(&main), probe_server(&PlanServer { id: ServerId(10), ..x[2].clone() })], None, true);
+    let v: Value = serde_json::from_str(groups[0].config.as_ref().unwrap()).unwrap();
+    let tags: Vec<&str> = v["outbounds"].as_array().unwrap().iter().map(|o| o["tag"].as_str().unwrap()).collect();
+    assert_eq!(tags, ["p-9", "p-9-chain-1", "p-10"]);
+    assert_eq!(v["outbounds"][0]["streamSettings"]["sockopt"]["dialerProxy"], "p-9-chain-1");
 }

@@ -5,12 +5,12 @@
 //! * L3 tunnels: the module's native config. With routing rules, a sing-box TUN front router sends each flow to the
 //!   tunnel adapter, the physical adapter or a reject; the tunnel then carries no routes of its own.
 
-use foxy_module::{Engine, Outbound, TrafficMode};
+use foxy_module::{Engine, LatencyMethod, Outbound, TrafficMode};
 use serde_json::{Value, json};
 
 use crate::assets::{AssetFormat, MissingAsset};
 use crate::error::{CoreError, Result};
-use crate::model::ModuleData;
+use crate::model::{ModuleData, ServerId};
 use crate::plan::{
     ChainHop, Generated, L3Config, NetworkPlan, PlanServer, PlanSettings, ProxyEndpoint, Slots,
 };
@@ -25,26 +25,74 @@ const TUN_V6: &str = "fdfe:dcba:9876::1/126";
 const TUN_DNS: &str = "172.19.0.2";
 
 pub fn generate(server: &PlanServer, settings: &PlanSettings, slots: &Slots) -> Result<Generated> {
-    let m = registry::module(&server.protocol)
-        .ok_or_else(|| CoreError::UnknownProtocol(server.protocol.clone()))?;
-    match m.outbound(&server.data.value)? {
-        // Engine per server: a TUN needs one engine, sing-box when it carries the server exactly.
-        // Limitation: chains and missing .srs stay on Xray; convert chains when sing-box detours are mapped.
-        Outbound::Xray(o) => match m.outbound_sing_box(&server.data.value)? {
-            Some(sb)
-                if server.resolved.traffic_mode.value == TrafficMode::Tun
-                    && server.chain.is_empty()
-                    && missing_srs(&server.resolved.routing.value, &settings.geo).is_empty() =>
-            {
-                sing_box_native(sb, server, settings, slots)
-            }
-            _ => xray(o, server, settings, slots),
-        },
-        Outbound::SingBox(o) => sing_box_native(o, server, settings, slots),
+    match carrier(&server.protocol, &server.data.value, &server.chain)? {
+        // a rule set sing-box lacks: Xray routes with the .dat meanwhile
+        Carrier::SingBox { xray: Some(o), .. } if !missing_srs(&server.resolved.routing.value, &settings.geo).is_empty() => {
+            xray(o, server, settings, slots)
+        }
+        Carrier::SingBox { outbound, hops, .. } => sing_box_native(outbound, hops, server, settings, slots),
+        Carrier::Xray(o) => xray(o, server, settings, slots),
         // anything sing-box runs (an L3 server as its endpoint) runs on sing-box, which owns the TUN, whatever the
         // tun core and L3 routing settings say
-        Outbound::L3(t) => l3(t, m.l3_sing_box(&server.data.value)?, server, settings, slots),
+        Carrier::L3(t, endpoint) => l3(t, endpoint, server, settings, slots),
     }
+}
+
+/// The engine a server runs on, with its outbound in that engine's form.
+enum Carrier {
+    /// The server and its chain hops (`chain[0]` first) as sing-box outbounds; `xray` is the Xray form of a server
+    /// that also has one.
+    SingBox { outbound: Value, hops: Vec<Value>, xray: Option<Value> },
+    Xray(Value),
+    /// An L3 tunnel and its sing-box endpoint, if sing-box can carry it.
+    L3(foxy_module::L3Tunnel, Option<Value>),
+}
+
+/// Engine per server, for a connect ([`generate`]) and a probe alike, so a test measures the path a connect takes:
+/// sing-box whenever it carries the server exactly, its chain included (every hop has a sing-box form), in every
+/// traffic mode; else the server's own engine.
+fn carrier(protocol: &str, data: &Value, chain: &[ChainHop]) -> Result<Carrier> {
+    let module = |p: &str| registry::module(p).ok_or_else(|| CoreError::UnknownProtocol(p.to_string()));
+    let m = module(protocol)?;
+    let sb_hops = || -> Result<Option<Vec<Value>>> {
+        let mut v = Vec::with_capacity(chain.len());
+        for h in chain {
+            match module(&h.protocol)?.outbound_sing_box(&h.data.value)? {
+                Some(o) => v.push(o),
+                None => return Ok(None),
+            }
+        }
+        Ok(Some(v))
+    };
+    Ok(match m.outbound(data)? {
+        Outbound::Xray(o) => match (m.outbound_sing_box(data)?, sb_hops()?) {
+            (Some(outbound), Some(hops)) => Carrier::SingBox { outbound, hops, xray: Some(o) },
+            _ => Carrier::Xray(o),
+        },
+        Outbound::SingBox(outbound) => Carrier::SingBox { outbound, hops: sb_hops()?.unwrap_or_default(), xray: None },
+        Outbound::L3(t) => Carrier::L3(t, m.l3_sing_box(data)?),
+    })
+}
+
+/// `proxy` and its chain `hops` as sing-box outbounds tagged `tag`, `tag-chain-1`…, each dialling through the next
+/// (`detour`), ShadowTLS carriers split out. `proxy` comes first; the last one is the outbound this device dials.
+fn sb_chain(mut proxy: Value, hops: Vec<Value>, tag: &str) -> Vec<Value> {
+    proxy["tag"] = tag.into();
+    let nodes = std::iter::once(proxy).chain(hops.into_iter().enumerate().map(|(i, mut h)| {
+        h["tag"] = format!("{tag}-chain-{}", i + 1).into();
+        h
+    }));
+    let mut out: Vec<Value> = Vec::new();
+    for mut n in nodes {
+        let t = n["tag"].as_str().unwrap_or_default().to_string();
+        let carrier = split_carrier(&mut n, &t);
+        if let Some(prev) = out.last_mut() {
+            prev["detour"] = t.into();
+        }
+        out.push(n);
+        out.extend(carrier);
+    }
+    out
 }
 
 /// The local proxy ports (SOCKS5, HTTP): both are the mixed port in `PortMode::Mixed`.
@@ -139,17 +187,17 @@ fn use_pinned(o: &mut Value) {
     }
 }
 
-/// The `dialerProxy` hops of `proxy` as Xray outbounds tagged `chain-1`…: each dials through the next and the last
-/// is bound to the physical adapter. With no chain, `proxy` itself is bound. Returns the hops; `proxy` is the
-/// outbound whose host this device dials when there is no chain.
-fn chain_outbounds(proxy: &mut Value, chain: &[ChainHop], physical_if: &Option<String>) -> Result<Vec<Value>> {
+/// The `dialerProxy` hops of `proxy` as Xray outbounds tagged `<prefix>chain-1`…: each dials through the next and
+/// the last is bound to the physical adapter. With no chain, `proxy` itself is bound. Returns the hops; `proxy` is
+/// the outbound whose host this device dials when there is no chain.
+fn chain_outbounds(proxy: &mut Value, chain: &[ChainHop], physical_if: &Option<String>, prefix: &str) -> Result<Vec<Value>> {
     let mut hops = Vec::with_capacity(chain.len());
     for (i, h) in chain.iter().enumerate() {
         let m = registry::module(&h.protocol).ok_or_else(|| CoreError::UnknownProtocol(h.protocol.clone()))?;
         let Outbound::Xray(mut o) = m.outbound(&h.data.value)? else {
             return Err(CoreError::Dialer { message: "error-dialer-unsupported", name: String::new(), dialer: h.name.clone() });
         };
-        o["tag"] = format!("chain-{}", i + 1).into();
+        o["tag"] = format!("{prefix}chain-{}", i + 1).into();
         hops.push(o);
     }
     let last = hops.len();
@@ -160,8 +208,8 @@ fn chain_outbounds(proxy: &mut Value, chain: &[ChainHop], physical_if: &Option<S
         if i < last {
             return Err(CoreError::Module(foxy_module::ModuleError::Unsupported("fragment or noises on a server reached through a dialer chain".into())));
         }
-        o["streamSettings"]["sockopt"]["dialerProxy"] = "dial-freedom".into();
-        let mut fo = json!({ "tag": "dial-freedom", "protocol": "freedom", "settings": f });
+        o["streamSettings"]["sockopt"]["dialerProxy"] = format!("{prefix}dial-freedom").into();
+        let mut fo = json!({ "tag": format!("{prefix}dial-freedom"), "protocol": "freedom", "settings": f });
         bind(&mut fo, physical_if);
         freedom = Some(fo);
     }
@@ -170,7 +218,7 @@ fn chain_outbounds(proxy: &mut Value, chain: &[ChainHop], physical_if: &Option<S
             continue; // the freedom hop is the one bound to the adapter
         }
         if i < last {
-            o["streamSettings"]["sockopt"]["dialerProxy"] = format!("chain-{}", i + 1).into();
+            o["streamSettings"]["sockopt"]["dialerProxy"] = format!("{prefix}chain-{}", i + 1).into();
             // Xray resolves a strategy before it hands the dial to the dialer: the name would hit local DNS
             if let Some(Value::Object(so)) = o.pointer_mut("/streamSettings/sockopt") {
                 so.remove("domainStrategy");
@@ -211,7 +259,7 @@ fn xray(
     }
 
     proxy["tag"] = "proxy".into();
-    let mut hops = chain_outbounds(&mut proxy, &server.chain, &slots.physical_if)?;
+    let mut hops = chain_outbounds(&mut proxy, &server.chain, &slots.physical_if, "")?;
     let host = server_host(server)?;
     let pin = pinned(&host, slots)?;
     if pin.is_some() {
@@ -644,9 +692,11 @@ fn add_rule_sets(sb: &mut Value, sets: Vec<Value>) {
     }
 }
 
-/// Protocols sing-box runs itself (Hysteria2, TUIC): sing-box routes, captures (TUN) or serves the local proxy.
+/// Servers sing-box carries (Hysteria2, TUIC, and Xray protocols with a sing-box form, chains too): sing-box routes,
+/// captures (TUN) or serves the local proxy.
 fn sing_box_native(
     mut proxy: Value,
+    hops: Vec<Value>,
     server: &PlanServer,
     settings: &PlanSettings,
     slots: &Slots,
@@ -666,11 +716,10 @@ fn sing_box_native(
     if !missing.is_empty() {
         return Err(CoreError::MissingAssets(missing));
     }
-    proxy["tag"] = "proxy".into();
     let endpoint = take_endpoint(&mut proxy, slots);
-    let mut carrier = split_carrier(&mut proxy, "proxy");
-    // the outbound this device dials: the carrier when there is one
-    let dialer = carrier.as_mut().unwrap_or(&mut proxy);
+    let mut chain = sb_chain(proxy, hops, "proxy");
+    // the outbound this device dials: the chain's last hop, or a carrier
+    let dialer = chain.last_mut().expect("proxy");
     if let Some(i) = &slots.physical_if {
         dialer["bind_interface"] = i.clone().into();
     }
@@ -690,10 +739,10 @@ fn sing_box_native(
         mtu: 9000,
         sniff: true,
     };
+    let mut chain = chain.into_iter();
+    let proxy = chain.next().expect("proxy");
     let mut sb = sing_box_tun(settings, slots, tun_opts, proxy, "proxy", all_rules, sets);
-    if let Some(c) = carrier {
-        sb["outbounds"].as_array_mut().expect("outbounds").push(c);
-    }
+    sb["outbounds"].as_array_mut().expect("outbounds").extend(chain);
     if endpoint {
         to_endpoints(&mut sb, "proxy");
     }
@@ -1018,68 +1067,197 @@ impl std::fmt::Debug for ProbeConfig {
     }
 }
 
+/// One server's probe outbounds, tagged `tag` (its hops and carriers `tag-…`), on the engine a connect uses.
+enum ProbeOut {
+    /// `endpoint`: the first one is a sing-box endpoint (WireGuard, OpenVPN…), not an outbound.
+    SingBox { outbounds: Vec<Value>, endpoint: bool },
+    Xray(Vec<Value>),
+    /// AmneziaWG's wg-quick text: the app runs amneziawg-go on a userspace netstack.
+    AmneziaWg(String),
+}
+
+fn no_real_delay(why: &str) -> CoreError {
+    CoreError::Module(foxy_module::ModuleError::Unsupported(why.into()))
+}
+
+fn probe_out(protocol: &str, data: &Value, chain: &[ChainHop], physical_if: Option<&str>, tag: &str) -> Result<ProbeOut> {
+    let endpoint_of = |mut ep: Value| {
+        take_skipped(&mut ep);
+        // sing-box's endpoint form (the marker `take_endpoint` reads)
+        ep["endpoint"] = true.into();
+        (ep, Vec::new())
+    };
+    let (mut outbound, hops) = match carrier(protocol, data, chain) {
+        // one the native driver refuses (WireGuard's reserved bytes) has no outbound, but may have an endpoint
+        Err(e) => match registry::module(protocol).and_then(|m| m.l3_sing_box(data).ok().flatten()) {
+            Some(ep) => endpoint_of(ep),
+            None => return Err(e),
+        },
+        Ok(Carrier::SingBox { outbound, hops, .. }) => (outbound, hops),
+        Ok(Carrier::Xray(mut o)) => {
+            o["tag"] = tag.into();
+            let prefix = if tag == "proxy" { String::new() } else { format!("{tag}-") };
+            let hops = chain_outbounds(&mut o, chain, &physical_if.map(str::to_string), &prefix)?;
+            return Ok(ProbeOut::Xray(std::iter::once(o).chain(hops).collect()));
+        }
+        Ok(Carrier::L3(t, _)) if t.engine == Engine::AmneziaWg => return Ok(ProbeOut::AmneziaWg(t.config)),
+        // An L3 tunnel (WireGuard, OpenVPN) runs natively, which a throwaway probe can't do; its sing-box
+        // userspace endpoint can carry a probe, so real delay goes through the server for them too.
+        Ok(Carrier::L3(_, Some(endpoint))) => endpoint_of(endpoint),
+        Ok(Carrier::L3(_, None)) => return Err(no_real_delay("real delay needs a proxy protocol; use ICMP or TCP")),
+    };
+    let endpoint = take_endpoint(&mut outbound, &Slots::default());
+    // Tailscale registers a node: test it by connecting
+    if outbound["type"] == "tailscale" {
+        return Err(no_real_delay("this protocol is tested by connecting"));
+    }
+    let mut outbounds = sb_chain(outbound, hops, tag);
+    if let Some(i) = physical_if {
+        outbounds.last_mut().expect("proxy")["bind_interface"] = i.into();
+    }
+    Ok(ProbeOut::SingBox { outbounds, endpoint })
+}
+
 /// The outbound-only config the real-delay probe measures with; `chain` is the server's `dialerProxy` chain.
 pub fn probe(protocol: &str, data: &ModuleData, chain: &[ChainHop], physical_if: Option<&str>) -> Result<ProbeConfig> {
-    let m =
-        registry::module(protocol).ok_or_else(|| CoreError::UnknownProtocol(protocol.into()))?;
-    // An L3 tunnel (WireGuard) runs natively, which a throwaway probe can't do, and one the native driver
-    // refuses (WireGuard's reserved bytes) has no outbound at all. Their sing-box userspace endpoint can carry a
-    // probe, so real delay goes through the server for them too, instead of a TCP connect they never answer.
-    let out = match m.outbound(&data.value) {
-        Ok(o @ (Outbound::Xray(_) | Outbound::SingBox(_))) => o,
-        other => match m.l3_sing_box(&data.value)? {
-            Some(mut endpoint) => {
-                take_skipped(&mut endpoint);
-                // sing-box's endpoint form (the marker `take_endpoint` reads)
-                endpoint["endpoint"] = true.into();
-                Outbound::SingBox(endpoint)
-            }
-            None => other?,
-        },
-    };
-    match out {
-        Outbound::Xray(mut o) => {
-            o["tag"] = "proxy".into();
-            let hops = chain_outbounds(&mut o, chain, &physical_if.map(str::to_string))?;
-            let mut outbounds = vec![o];
-            outbounds.extend(hops);
-            let config = json!({ "log": { "loglevel": "none" }, "outbounds": outbounds });
-            Ok(ProbeConfig {
-                engine: Engine::Xray,
-                config: pretty(&config),
-            })
-        }
-        Outbound::SingBox(mut o) => {
-            o["tag"] = "proxy".into();
-            let endpoint = take_endpoint(&mut o, &Slots::default());
-            // Tailscale registers a node: test it by connecting
-            if o["type"] == "tailscale" {
-                return Err(CoreError::Module(foxy_module::ModuleError::Unsupported(
-                    "this protocol is tested by connecting".into(),
-                )));
-            }
-            let mut carrier = split_carrier(&mut o, "proxy");
-            if let Some(i) = physical_if {
-                carrier.as_mut().unwrap_or(&mut o)["bind_interface"] = i.into();
-            }
-            let outbounds: Vec<Value> = [Some(o), carrier].into_iter().flatten().collect();
-            let mut config = json!({ "log": { "disabled": true }, "outbounds": outbounds });
+    match probe_out(protocol, &data.value, chain, physical_if, "proxy")? {
+        ProbeOut::Xray(outbounds) => Ok(ProbeConfig {
+            engine: Engine::Xray,
+            config: pretty(&json!({ "log": { "loglevel": "none" }, "outbounds": outbounds })),
+        }),
+        ProbeOut::SingBox { outbounds, endpoint } => {
+            // sing-box's fallback resolver (the system's) isn't reachable from an Android app: server names and,
+            // for an endpoint (a tunnel, not a proxy), the probe's host resolve here, directly (no detour)
+            let mut config = json!({ "log": { "disabled": true }, "outbounds": outbounds,
+                "dns": { "servers": [{ "type": "udp", "tag": "probe-dns", "server": "1.1.1.1" }], "final": "probe-dns" } });
             if endpoint {
                 to_endpoints(&mut config, "proxy");
-                // an endpoint is a tunnel, not a proxy: it resolves the probe's host itself, and sing-box's
-                // fallback (the system resolver) isn't reachable from an Android app. Ask through the tunnel
-                // (no detour: the default route is the endpoint).
-                config["dns"] = json!({ "servers": [{ "type": "udp", "tag": "probe-dns", "server": "1.1.1.1" }], "final": "probe-dns" });
             }
-            Ok(ProbeConfig {
-                engine: Engine::SingBox,
-                config: pretty(&config),
-            })
+            Ok(ProbeConfig { engine: Engine::SingBox, config: pretty(&config) })
         }
-        _ => Err(CoreError::Module(foxy_module::ModuleError::Unsupported(
-            "real delay needs a proxy protocol; use ICMP or TCP".into(),
-        ))),
+        ProbeOut::AmneziaWg(_) => Err(no_real_delay("real delay needs a proxy protocol; use ICMP or TCP")),
     }
+}
+
+/// A server to probe ([`probe_plan`]); `chain` is its `dialerProxy` chain, or why it couldn't be built.
+pub struct ProbeServer {
+    pub id: ServerId,
+    pub protocol: String,
+    pub data: ModuleData,
+    pub chain: std::result::Result<Vec<ChainHop>, String>,
+}
+
+/// What runs one group of a probe run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub enum ProbeEngine {
+    /// One sing-box instance for the whole group, each server its own outbound or endpoint.
+    SingBox,
+    /// One Xray instance for the whole group.
+    Xray,
+    /// One amneziawg-go device per server, on a userspace netstack.
+    AmneziaWg,
+    /// No engine: a TCP connect or an ICMP echo per server (`ProbeTarget::method`).
+    Direct,
+}
+
+/// One server in a probe group.
+#[derive(Clone, PartialEq, serde::Serialize)]
+pub struct ProbeTarget {
+    pub id: ServerId,
+    /// `RealDelay` through an engine, else `TcpConnect` or `Icmp` to `host` / `port`; `None` = nothing can measure it.
+    pub method: Option<LatencyMethod>,
+    /// The outbound or endpoint tag in the group's config (sing-box, Xray).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tag: Option<String>,
+    /// AmneziaWG's wg-quick text (endpoints not yet pinned to addresses).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    /// The host and port this device dials (a chain's last hop).
+    pub host: String,
+    pub port: u16,
+    /// Why it has no real-delay probe, for the log.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub note: Option<String>,
+}
+
+/// A group of a probe run; `config` (sing-box, Xray) holds every server of the group and its credentials.
+#[derive(Clone, PartialEq, serde::Serialize)]
+pub struct ProbeGroup {
+    pub engine: ProbeEngine,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config: Option<String>,
+    pub servers: Vec<ProbeTarget>,
+}
+
+/// A "test all": the servers grouped by what probes them, groups in order of their first server, servers in the
+/// order given. Each probes on the engine a connect would use ([`carrier`]), its outbound tagged `p-<id>`; a server
+/// with no real-delay probe, or every server when `real_delay` is off, gets a TCP connect or ICMP echo (its module's
+/// first latency method of the two).
+pub fn probe_plan(servers: &[ProbeServer], physical_if: Option<&str>, real_delay: bool) -> Vec<ProbeGroup> {
+    let mut groups: Vec<ProbeGroup> = Vec::new();
+    let (mut sb_out, mut sb_ep, mut xray_out) = (Vec::new(), Vec::new(), Vec::new());
+    for s in servers {
+        let m = registry::module(&s.protocol);
+        let dialed = s.chain.as_ref().ok().and_then(|c| c.last()).map(|h| (h.protocol.as_str(), &h.data.value))
+            .unwrap_or((s.protocol.as_str(), &s.data.value));
+        let ep = registry::module(dialed.0).and_then(|dm| dm.endpoint(dialed.1).ok());
+        let direct = |note: Option<String>| {
+            let methods = m.map(|m| m.capabilities().latency).unwrap_or_default();
+            let method = [LatencyMethod::TcpConnect, LatencyMethod::Icmp].into_iter().find(|l| methods.contains(l)).filter(|_| ep.is_some());
+            (ProbeEngine::Direct, ProbeTarget {
+                id: s.id, method, tag: None, config: None,
+                host: ep.as_ref().map(|e| e.host.clone()).unwrap_or_default(), port: ep.as_ref().map_or(0, |e| e.port), note,
+            })
+        };
+        let tag = format!("p-{}", s.id.0);
+        let real = |tag: Option<String>, config: Option<String>| ProbeTarget {
+            id: s.id, method: Some(LatencyMethod::RealDelay), tag, config,
+            host: ep.as_ref().map(|e| e.host.clone()).unwrap_or_default(), port: ep.as_ref().map_or(0, |e| e.port), note: None,
+        };
+        let out = match &s.chain {
+            _ if !real_delay => Ok(None),
+            Err(e) => Err(e.clone()),
+            Ok(chain) => probe_out(&s.protocol, &s.data.value, chain, physical_if, &tag).map(Some).map_err(|e| e.to_string()),
+        };
+        let (engine, target) = match out {
+            Ok(None) => direct(None),
+            Err(e) => direct(Some(e)),
+            Ok(Some(ProbeOut::SingBox { outbounds, endpoint })) => {
+                let mut it = outbounds.into_iter();
+                if endpoint {
+                    sb_ep.extend(it.next());
+                }
+                sb_out.extend(it);
+                (ProbeEngine::SingBox, real(Some(tag), None))
+            }
+            Ok(Some(ProbeOut::Xray(outbounds))) => {
+                xray_out.extend(outbounds);
+                (ProbeEngine::Xray, real(Some(tag), None))
+            }
+            Ok(Some(ProbeOut::AmneziaWg(conf))) => (ProbeEngine::AmneziaWg, real(None, Some(conf))),
+        };
+        match groups.iter_mut().find(|g| g.engine == engine) {
+            Some(g) => g.servers.push(target),
+            None => groups.push(ProbeGroup { engine, config: None, servers: vec![target] }),
+        }
+    }
+    for g in &mut groups {
+        g.config = match g.engine {
+            ProbeEngine::SingBox => {
+                // sing-box's fallback resolver (the system's) isn't reachable from an Android app: server names and,
+                // for an endpoint (a tunnel, not a proxy), the probe's host resolve here, directly (no detour)
+                let mut c = json!({ "log": { "level": "warn" }, "outbounds": std::mem::take(&mut sb_out),
+                    "dns": { "servers": [{ "type": "udp", "tag": "probe-dns", "server": "1.1.1.1" }], "final": "probe-dns" } });
+                if !sb_ep.is_empty() {
+                    c["endpoints"] = std::mem::take(&mut sb_ep).into();
+                }
+                Some(pretty(&c))
+            }
+            ProbeEngine::Xray => Some(pretty(&json!({ "log": { "loglevel": "warning" }, "outbounds": std::mem::take(&mut xray_out) }))),
+            _ => None,
+        };
+    }
+    groups
 }
 
 /// A short-lived engine config for a "Fetch through" subscription fetch: one loopback SOCKS5 inbound

@@ -1483,6 +1483,30 @@ impl Core {
         generate::probe(&s.protocol, &s.data, &chain, physical_if)
     }
 
+    /// A "test all" of these servers ([`generate::probe_plan`]), in the order given; a repeated id is planned once,
+    /// one that no longer exists is left out. `physical_if` while connected.
+    pub async fn probe_plan(
+        &self,
+        ids: &[ServerId],
+        physical_if: Option<&str>,
+        real_delay: bool,
+    ) -> Result<Vec<generate::ProbeGroup>> {
+        let db = self.db();
+        let mut servers: Vec<generate::ProbeServer> = Vec::with_capacity(ids.len());
+        for &id in ids {
+            if servers.iter().any(|s| s.id == id) {
+                continue;
+            }
+            let s = match db.server(id) {
+                Err(CoreError::NotFound(_)) => continue,
+                r => r?,
+            };
+            let chain = chain(&db, &s.name, &s.protocol, &s.data.value, Some(s.id)).map_err(|e| e.to_string());
+            servers.push(generate::ProbeServer { id: s.id, protocol: s.protocol, data: s.data, chain });
+        }
+        Ok(generate::probe_plan(&servers, physical_if, real_delay))
+    }
+
     /// The engine config that carries a subscription fetch made "through" something ([`FetchVia`]):
     /// `Server(id)` through that server, `Direct` pinned to `physical_if` (pass it only while connected).
     /// The app runs it like a probe, then fetches through `socks5://user:pass@127.0.0.1:port`.

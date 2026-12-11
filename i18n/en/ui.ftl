@@ -523,6 +523,13 @@ ui-lat-timeout = timeout
 ui-lat-tag-tcp = TCP
 ui-lat-tag-icmp = ICMP
 ui-lat-tag-http = HTTP
+ui-lat-queued = queued
+ui-lat-engine-failed = engine failed
+ui-lat-stop = Stop the test
+# a footnote under the server list while a row shows a TCP* or ICMP* result
+ui-lat-partial-note = * TCP/ICMP: the server answers; not a full proxy test
+# a TCP* / ICMP* result for screen readers; $method is ui-lat-tag-tcp or ui-lat-tag-icmp
+ui-lat-partial-a11y = { $ms } ms, { $method } only: the server answers; not a full proxy test
 ui-current = current server
 ui-busy = Working…
 ui-updating = Updating { $name }…

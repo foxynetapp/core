@@ -535,6 +535,13 @@ ui-lat-timeout = بدون پاسخ
 ui-lat-tag-tcp = TCP
 ui-lat-tag-icmp = ICMP
 ui-lat-tag-http = HTTP
+ui-lat-queued = در صف
+ui-lat-engine-failed = خطای موتور
+ui-lat-stop = توقف تست
+# a footnote under the server list while a row shows a TCP* or ICMP* result
+ui-lat-partial-note = * TCP/ICMP: سرور پاسخ می‌دهد؛ تست کامل پروکسی نیست
+# a TCP* / ICMP* result for screen readers; $method is ui-lat-tag-tcp or ui-lat-tag-icmp
+ui-lat-partial-a11y = { $ms } میلی‌ثانیه، فقط { $method }: سرور پاسخ می‌دهد؛ تست کامل پروکسی نیست
 # new
 ui-current = سرور فعلی
 # new

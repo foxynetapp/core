@@ -235,6 +235,13 @@ impl FoxyCore {
         Ok(Probe::from(block_on(self.core.probe_config(ServerId(server), None))?))
     }
 
+    /// A "test all" of these servers, as JSON: core's `generate::ProbeGroup` list, groups in the order they run.
+    /// `real_delay` false: a TCP connect or ICMP echo for each. Configs hold credentials (keep in memory).
+    pub fn probe_plan(&self, servers: Vec<i64>, real_delay: bool) -> Result<String, FoxyError> {
+        let ids: Vec<ServerId> = servers.into_iter().map(ServerId).collect();
+        json(&block_on(self.core.probe_plan(&ids, None, real_delay))?)
+    }
+
     /// The Share sheet's model for one server (`share::ShareOptions`).
     pub fn share_options(&self, id: i64) -> Result<String, FoxyError> {
         json(&block_on(self.core.share_options(ServerId(id)))?)
