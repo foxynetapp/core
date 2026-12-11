@@ -775,7 +775,8 @@ fn provider_geo_updates_follow_last_updated() {
         assert_eq!(fetches(c.due(UnixSecs(30 * 24 * 3600)).await.unwrap().0), 0);
         // a newer one: once more
         refresh(header(Some("1791617500")), 400).await.unwrap();
-        assert_eq!(fetches(c.due(UnixSecs(30 * 24 * 3600 + 1)).await.unwrap().0), 1);
+        // minutes after the last download, not after the 15-minute retry wait: that one worked
+        assert_eq!(fetches(c.due(UnixSecs(500)).await.unwrap().0), 1);
     });
 }
 

@@ -1737,6 +1737,10 @@ impl Core {
     pub async fn register_asset(&self, record: AssetRecord) -> Result<()> {
         let db = self.db();
         db.put_asset(&record)?;
+        // the retry wait is for failures: the provider's next version may come minutes after this one
+        if let Some(url) = &record.url {
+            self.asset_attempts.lock().unwrap_or_else(|e| e.into_inner()).remove(url);
+        }
         // a download that works ends "use the default files"
         match &record.url {
             Some(url) => forget_geo_fallback(&db, url),
