@@ -195,6 +195,11 @@ impl FoxyCore {
         Ok(block_on(self.core.duplicate_server(ServerId(id), GroupId(into)))?.0)
     }
 
+    /// Moves a user server to the end of another user group.
+    pub fn move_server(&self, id: i64, to: i64) -> Result<(), FoxyError> {
+        Ok(block_on(self.core.move_server(ServerId(id), GroupId(to)))?)
+    }
+
     pub fn delete_server(&self, id: i64) -> Result<(), FoxyError> {
         Ok(block_on(self.core.delete_server(ServerId(id)))?)
     }
