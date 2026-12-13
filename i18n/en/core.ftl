@@ -194,7 +194,7 @@ diag-no-server = There is no server to connect to.
 diag-asset-failed = A routing file could not be downloaded or checked. Retry, or check the rule-set source.
 diag-engine-start = The connection engine could not start with this server's settings.
 diag-unreachable = The server did not answer.
-diag-udp-blocked = This protocol uses UDP and no reply came back: UDP is likely blocked here. Try a TCP server (VLESS, Trojan).
+diag-udp-blocked = This protocol uses UDP and no reply came back. UDP may be blocked here, or the server's key or pre-shared key may be wrong (servers ignore a wrong key). Try a TCP server (VLESS, Trojan), or check the key.
 diag-tunnel-lost = The connection was lost.
 
 ## --- AmneziaWG and the system VPNs ---
