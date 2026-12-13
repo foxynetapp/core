@@ -206,6 +206,20 @@ fn ras_redials_three_times_then_fails_over_once_then_errors() {
 }
 
 #[test]
+fn system_vpn_dial_gets_the_longer_deadline_and_keeps_its_own_error() {
+    let p = plan_of("ikev2", 1);
+    let mut s = Session::new(slots(Some("Ethernet")));
+    assert_eq!(s.handle(t(0), Input::Start(p)).next_wake, Some(t(SYSTEM_VPN_HANDSHAKE_MS)));
+    // still dialing after the proxy deadline
+    assert!(s.handle(t(HANDSHAKE_MS), Input::Wake).effects.is_empty());
+    assert!(matches!(state(&s), SessionState::Connecting { .. }));
+    // the runner's own verdict (a sign-in error at its 30 s bound) is what the user sees
+    fail(&mut s, 30_000, FailKind::EngineStart);
+    let SessionState::Error { diagnosis } = state(&s) else { panic!("{:?}", state(&s)) };
+    assert_eq!(diagnosis.message, "diag-engine-start");
+}
+
+#[test]
 fn openvpn_redials_without_end_after_one_failover_pass() {
     let p = plan_of("openvpn", 2);
     let (a, b) = (p.servers[0].id, p.servers[1].id);

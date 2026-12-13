@@ -131,6 +131,9 @@ pub struct SessionEvent {
 }
 /// Handshake deadline: no `Up` by then counts as `Unreachable`.
 pub const HANDSHAKE_MS: u64 = 15_000;
+/// The deadline for an OS VPN dial (IKEv2, L2TP, SSTP, PPTP). Runners bound each step of these dials at 30 s (L2TP:
+/// IPsec, then PPP) and report the OS's own error, which an earlier deadline would hide; this is only the backstop.
+pub const SYSTEM_VPN_HANDSHAKE_MS: u64 = 70_000;
 /// Wait after a physical network change before restarting (Wi-Fi roaming sends bursts).
 pub const SETTLE_MS: u64 = 1_500;
 /// An unlimited redial (OpenVPN) still tries the failover list once after this many same-server tries.
@@ -447,12 +450,16 @@ impl Session {
         match crate::generate::generate(server, &plan.settings, &self.slots) {
             Ok(g) => {
                 self.notices = g.network.notices.clone();
+                let wait = match &g.l3 {
+                    Some(l3) if l3.engine == foxy_module::Engine::SystemVpn => SYSTEM_VPN_HANDSHAKE_MS,
+                    _ => HANDSHAKE_MS,
+                };
                 fx.push(Effect::Start {
                     server: server.id,
                     generated: Box::new(g),
                 });
                 self.phase = Phase::Starting {
-                    deadline: MonoMs(now.0 + HANDSHAKE_MS),
+                    deadline: MonoMs(now.0 + wait),
                 };
             }
             Err(crate::error::CoreError::DnsFailed(_)) => self.fail(now, FailKind::DnsFailed, fx),
