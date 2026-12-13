@@ -1020,3 +1020,13 @@ fn a_chained_probe_names_its_hops_after_the_server() {
     assert_eq!(tags, ["p-9", "p-9-chain-1", "p-10"]);
     assert_eq!(v["outbounds"][0]["streamSettings"]["sockopt"]["dialerProxy"], "p-9-chain-1");
 }
+
+#[test]
+fn adapter_dns_keeps_plain_addresses_only() {
+    let got = adapter_dns(
+        ["https://dns.example/dns-query", "tls://1.1.1.1", "8.8.8.8", "udp://9.9.9.9", "2606:4700:4700::1111", "dns.example"]
+            .map(String::from)
+            .to_vec(),
+    );
+    assert_eq!(got, ["8.8.8.8", "9.9.9.9", "2606:4700:4700::1111"]);
+}

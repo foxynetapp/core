@@ -786,6 +786,15 @@ fn sing_box_native(
     })
 }
 
+/// The plain addresses an adapter's DNS setting takes (an OS rejects a DoH or DoT URL there).
+fn adapter_dns(servers: Vec<String>) -> Vec<String> {
+    servers
+        .into_iter()
+        .filter_map(|s| s.strip_prefix("udp://").unwrap_or(&s).parse::<std::net::IpAddr>().ok())
+        .map(|ip| ip.to_string())
+        .collect()
+}
+
 /// Xray's IPIfNonMatch for sing-box: resolve the destination before the first rule that matches IPs.
 fn insert_resolve(rules: &mut Vec<Value>) {
     fn has_ip(v: &Value) -> bool {
@@ -926,7 +935,11 @@ fn l3(
         (Some(pretty(&sb)), Some(TUN_NAME.to_string()), Vec::new())
     };
 
-    let dns_servers = if tun.is_some() { vec![TUN_DNS.to_string()] } else { dns.servers };
+    let dns_servers = match tun {
+        Some(_) => vec![TUN_DNS.to_string()],
+        // an encrypted-only setting leaves nothing an adapter takes: the server's own DNS then, not none
+        None => Some(adapter_dns(dns.servers)).filter(|v| !v.is_empty()).unwrap_or_else(|| adapter_dns(t.dns.clone())),
+    };
     let lan_ports = if sing_box.is_some() { lan_ports(settings) } else { Vec::new() };
     Ok(Generated {
         xray: None,
