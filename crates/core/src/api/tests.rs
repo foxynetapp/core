@@ -1430,3 +1430,28 @@ fn a_probe_follows_the_connect_without_a_rule_set() {
         assert!(out.sing_box.is_some() && out.xray.is_none());
     });
 }
+
+/// Connected sessions fill the recent list: newest first, no repeats, at most five, deleted servers left out.
+#[test]
+fn recent_servers() {
+    block_on(async {
+        let (c, _) = core();
+        let sub = c.add_subscription("https://sub.example/s", "P", &response(), UnixSecs(0)).await.unwrap();
+        let first = c.servers(sub).await.unwrap()[0].clone();
+        let mut ids = Vec::new();
+        for k in 0..7 {
+            let d = ServerDraft { id: None, group: MY_SERVERS, name: format!("s{k}"), protocol: first.protocol.clone(), data: first.data.value.clone(), country: None, overrides: Overrides::default() };
+            ids.push(c.save_server(d).await.unwrap());
+        }
+        let on = |id| SessionEvent { state: SessionState::Connected { server: id }, up_bytes: 0, down_bytes: 0, connected_ms: None, notices: Vec::new(), traffic_mode: None };
+        assert!(c.recent().await.unwrap().is_empty());
+        for id in &ids {
+            c.report_session(on(*id)).await;
+        }
+        c.report_session(on(ids[3])).await;
+        c.report_session(on(ids[3])).await;
+        assert_eq!(c.recent().await.unwrap(), vec![ids[3], ids[6], ids[5], ids[4], ids[2]]);
+        c.delete_server(ids[5]).await.unwrap();
+        assert_eq!(c.recent().await.unwrap(), vec![ids[3], ids[6], ids[4], ids[2]]);
+    });
+}

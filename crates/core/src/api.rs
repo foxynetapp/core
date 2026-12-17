@@ -2018,13 +2018,44 @@ impl Core {
     }
 
     /// The UI mirrors runner state; this forwards it to the sink (and later records finished sessions).
+    /// A Connected state also puts its server first in [`Core::recent`].
     pub async fn report_session(&self, event: SessionEvent) {
-        *self.connected.lock().unwrap_or_else(|e| e.into_inner()) = match event.state {
+        let connected = match event.state {
             SessionState::Connected { server } => Some(server),
             _ => None,
         };
+        *self.connected.lock().unwrap_or_else(|e| e.into_inner()) = connected;
+        if let Some(server) = connected {
+            self.push_recent(server);
+        }
         self.emit(Event::Session(event));
     }
+
+    /// The last [`RECENT_MAX`] servers a session connected to, newest first; deleted ones are left out.
+    pub async fn recent(&self) -> Result<Vec<ServerId>> {
+        let db = self.db();
+        Ok(recent_ids(&db).into_iter().filter(|id| db.server(*id).is_ok()).collect())
+    }
+
+    fn push_recent(&self, server: ServerId) {
+        let db = self.db();
+        let old = recent_ids(&db);
+        let mut ids: Vec<ServerId> = std::iter::once(server).chain(old.iter().copied().filter(|id| *id != server)).collect();
+        ids.truncate(RECENT_MAX);
+        // the same state is reported again (a status poll, a restarted UI): write only a change
+        if ids != old
+            && let Ok(v) = serde_json::to_string(&ids)
+        {
+            let _ = db.set_kv("recent", &v);
+        }
+    }
+}
+
+/// How many servers [`Core::recent`] keeps.
+pub const RECENT_MAX: usize = 5;
+
+fn recent_ids(db: &Store) -> Vec<ServerId> {
+    db.kv("recent").ok().flatten().and_then(|v| serde_json::from_str(&v).ok()).unwrap_or_default()
 }
 
 fn module(id: &str) -> Result<&'static dyn ProtocolModule> {

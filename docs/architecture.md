@@ -74,6 +74,7 @@ compile-time list. Turning a feature off removes the protocol everywhere: import
 | `speedtest` | Speed test plan and the maths over raw samples (median latency, jitter, 90th-percentile throughput). |
 | `share` | Share options: links, QR (multi-part), Foxy links, "Copy as" for other clients, system VPN profiles, LAN send/receive. |
 | `keygen` | Values behind the editor's "Generate" buttons (X25519 keys, UUIDs, passwords) from shell-provided randomness. |
+| `tray` | The desktop tray menu for a state: labels, flags, checks, caps and order, the tooltip. |
 | `logs` | Log levels, components, the file line format and redaction of secrets. |
 | `i18n` | The Fluent catalogs; core hands out message ids, shells format. |
 | `events` | One `EventSink`: invalidations ("groups changed: re-read"), session state, notices. |
