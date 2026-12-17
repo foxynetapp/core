@@ -25,6 +25,7 @@ pub mod logs;
 pub mod settings;
 pub mod share;
 pub mod speedtest;
+pub mod tray;
 pub(crate) mod store;
 pub mod usub;
 
