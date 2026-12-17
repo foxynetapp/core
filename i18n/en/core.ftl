@@ -268,6 +268,7 @@ traffic-tun = Whole device (TUN)
 traffic-proxy = System proxy
 traffic-local-proxy = Local proxy ports only
 hint-dns-servers = Plain IPs, or https:// and tls:// resolver URLs. Asked in order.
+hint-traffic-mode = WireGuard, AmneziaWG, OpenVPN and system VPNs (SSTP, L2TP, PPTP, IKEv2) always tunnel the whole system, whatever is chosen here.
 hint-rules = Match a domain, IP-CIDR, country, app or rule list, then send it Proxy, Direct or Block. Everything else goes through the proxy.
 ipv6-route = Through the tunnel
 ipv6-block = Block while connected

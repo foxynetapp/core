@@ -500,6 +500,8 @@ fn templates_probe_selection_and_draft_caps() {
             plan.servers[0].resolved.traffic_mode.value,
             TrafficMode::Tun
         );
+        // and says so in live info
+        assert_eq!(plan.servers[0].notices, vec!["notice-traffic-mode-system".to_string()]);
         let spec = c.refresh_subscription(g, UnixSecs(5)).await.unwrap();
         assert!(matches!(spec, IoSpec::FetchSubscription { .. }));
     });
@@ -517,6 +519,7 @@ fn session_event_and_secrets_debug() {
         down_bytes: 2,
         connected_ms: None,
         notices: Vec::new(),
+        traffic_mode: None,
     };
     let back: SessionEvent = postcard::from_bytes(&postcard::to_stdvec(&e).unwrap()).unwrap();
     assert_eq!(back, e);
@@ -702,6 +705,7 @@ fn refresh_reports_removed_selection() {
             down_bytes: 0,
             connected_ms: None,
             notices: Vec::new(),
+            traffic_mode: None,
         })
         .await;
         sink.0.lock().unwrap().clear();

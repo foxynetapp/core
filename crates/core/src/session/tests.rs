@@ -656,3 +656,20 @@ fn no_probe_without_a_balancer() {
     s.handle(t(0), Input::Start(plan(2)));
     assert_eq!(up(&mut s, 10).next_wake, None);
 }
+
+#[test]
+fn server_notices_reach_live_info_and_the_start_effect() {
+    let mut p = plan_of("ikev2", 1);
+    p.servers[0].notices = vec!["notice-traffic-mode-local".into()];
+    let mut s = Session::new(slots(Some("Ethernet")));
+    assert_eq!(s.status(t(0)).traffic_mode, None);
+    let st = s.handle(t(0), Input::Start(p));
+    let Some(Effect::Start { generated, .. }) = st.effects.iter().find(|e| matches!(e, Effect::Start { .. })) else { panic!() };
+    assert_eq!(generated.network.notices.first().map(String::as_str), Some("notice-traffic-mode-local"));
+    let now = s.status(t(1));
+    assert_eq!(now.notices.first().map(String::as_str), Some("notice-traffic-mode-local"));
+    assert_eq!(now.traffic_mode, Some(foxy_module::TrafficMode::Tun));
+    s.handle(t(2), Input::Stop);
+    let off = s.status(t(3));
+    assert!(off.notices.is_empty() && off.traffic_mode.is_none());
+}

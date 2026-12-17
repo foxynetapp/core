@@ -751,7 +751,8 @@ pub fn overrides_form() -> foxy_module::FormSchema {
                         ("SystemProxy", "traffic-proxy"),
                         ("LocalProxy", "traffic-local-proxy"),
                     ])),
-                )],
+                )
+                .hint("hint-traffic-mode")],
             )
             .page(),
             Section::new(

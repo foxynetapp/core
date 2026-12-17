@@ -12,7 +12,7 @@ use serde_json::Value;
 use crate::assets::{
     AssetFormat, AssetRecord, AssetRole, GeoAssets, GeoKind, MissingAsset, SrsAsset,
 };
-use crate::caps::{CapReport, PlatformCaps, intersect};
+use crate::caps::{CapReport, PlatformCaps, ignored_mode, intersect};
 use crate::error::{CoreError, Result};
 use crate::events::{Event, EventSink, Notice};
 use crate::generate::{self, ProbeConfig};
@@ -1933,6 +1933,7 @@ impl Core {
             let mut resolved = resolved(&db, &global, &s)?;
             // the plan carries what can actually be applied (e.g. WireGuard is TUN-only)
             let m = module(&s.protocol)?;
+            let notices = ignored_mode(&m.capabilities(), resolved.traffic_mode.value).map(String::from).into_iter().collect();
             resolved.traffic_mode.value = intersect(
                 &m.capabilities(),
                 &self.platform,
@@ -1953,6 +1954,7 @@ impl Core {
                 data: s.data,
                 resolved,
                 chain,
+                notices,
             });
         }
         let records = db.assets()?;
@@ -2421,7 +2423,7 @@ fn srs_missing(
 ) -> bool {
     let Ok(chain) = chain else { return false };
     default_geo(&mut resolved, fallback, records);
-    let s = PlanServer { id: ServerId(0), name: String::new(), protocol: protocol.into(), data: data.clone(), resolved, chain: chain.clone() };
+    let s = PlanServer { id: ServerId(0), name: String::new(), protocol: protocol.into(), data: data.clone(), resolved, chain: chain.clone(), notices: Vec::new() };
     // a file still downloading or converting: the connect waits for it, so the probe can't predict the engine better
     geo_assets(records, std::slice::from_ref(&s)).map_or(true, |geo| !crate::routing::missing_srs(&s.resolved.routing.value, &geo).is_empty())
 }
