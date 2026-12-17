@@ -837,6 +837,7 @@ error-ovpn-tap = TAP پشتیبانی نمی‌شود: Foxy بسته‌های IP
 
 # new
 ph-zero = 0
+ph-port-443 = 443
 # new
 ph-system = سیستم
 # new

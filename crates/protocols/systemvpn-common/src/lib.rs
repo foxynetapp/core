@@ -209,7 +209,7 @@ impl ProtocolModule for SystemVpnModule {
             .required(),
         ];
         if self.0 == Kind::Sstp {
-            server.push(Field::new("/port", "field-port", FieldKind::port()));
+            server.push(Field::new("/port", "field-port", FieldKind::port()).placeholder("ph-port-443"));
         }
         let mut user = Field::new("/username", "field-username", FieldKind::text()).required();
         let mut pass = Field::new("/password", "field-password", FieldKind::Secret).required();
@@ -374,7 +374,8 @@ impl SystemVpnModule {
                 p.psk = c.str("psk");
             }
             Kind::L2tp => p.psk = c.str("psk"),
-            Kind::Sstp => p.port = Some(c.port_or("port", 443)?).filter(|p| *p != 443),
+            // kept even at 443: the editor shows the port the link carries
+            Kind::Sstp => p.port = Some(c.port_or("port", 443)?),
             Kind::Pptp => {
                 if c.port_or("port", 1723)? != 1723 {
                     return Err(refuse("port (the system PPTP client uses 1723)"));

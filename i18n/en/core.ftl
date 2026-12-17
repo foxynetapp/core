@@ -454,6 +454,7 @@ error-ovpn-tap = TAP isn't supported: Foxy tunnels IP packets, and TAP carries E
 
 # Sockopt placeholders
 ph-zero = 0
+ph-port-443 = 443
 ph-system = System
 ph-interface = e.g. wlan0
 

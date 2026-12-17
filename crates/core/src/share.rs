@@ -1117,6 +1117,7 @@ mod tests {
         assert_eq!(parse_foxy("foxy://import?url=https%3A%2F%2Fx"), None);
     }
 
+
     #[test]
     fn yaml_scalars() {
         assert_eq!(yaml_scalar(&"Frankfurt 1".into()), "Frankfurt 1");

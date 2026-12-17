@@ -139,3 +139,30 @@ fn hosts_with_ports_and_alternates() {
     let e = pbk_entry("[A]\nPhoneNumber=main.example\nPhoneNumber=alt.example\n").unwrap();
     assert_eq!(e.host, "main.example");
 }
+
+#[test]
+fn usub_import_keeps_every_value_the_entry_carries() {
+    // default values included: a value equal to the default is still the link's data
+    fn values(v: &Value, out: &mut Vec<Value>) {
+        match v {
+            Value::Object(m) => m.values().for_each(|v| values(v, out)),
+            Value::Array(a) => a.iter().for_each(|v| values(v, out)),
+            _ => out.push(v.clone()),
+        }
+    }
+    let entries = [
+        ("ikev2", &IKEV2, json!({ "address": "vpn.example.net", "username": "u", "password": "p", "remote_id": "r", "local_id": "l", "psk": "k" })),
+        ("l2tp", &L2TP, json!({ "address": "vpn.example.net", "username": "u", "password": "p", "psk": "k" })),
+        ("sstp", &SSTP, json!({ "address": "vpn.example.net", "username": "u", "password": "p", "port": 443 })),
+        ("sstp", &SSTP, json!({ "address": "vpn.example.net", "username": "u", "password": "p", "port": 8443 })),
+        ("pptp", &PPTP, json!({ "address": "vpn.example.net", "username": "u", "password": "p" })),
+    ];
+    for (protocol, m, cfg) in entries {
+        let data = m.parse(RawEntry::Usub { protocol, config: &cfg }).expect("mine").unwrap().data;
+        let mut kept = Vec::new();
+        values(&data, &mut kept);
+        for (key, v) in cfg.as_object().unwrap() {
+            assert!(kept.contains(v), "{protocol}: {key} = {v} lost on import: {data}");
+        }
+    }
+}
