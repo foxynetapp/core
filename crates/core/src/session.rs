@@ -63,6 +63,9 @@ pub enum FailKind {
     DnsFailed,
     /// There is no usable physical network.
     NoNetwork,
+    /// The server's TLS certificate was refused (expired, not yet valid, wrong name, untrusted or revoked): not
+    /// redialled on the same server, since only its operator can fix it; fails over.
+    ServerCertificate,
 }
 
 /// What the runner must do now.
@@ -504,8 +507,8 @@ impl Session {
                 None if len > 1 && !self.passed => UNLIMITED_TRIES_BEFORE_FAILOVER,
                 None => u32::MAX,
             };
-            // EngineStart is never retried on the same server: straight to the failover pass
-            if self.tries < limit && kind != FailKind::EngineStart {
+            // a config or certificate refusal is never retried on the same server: straight to the failover pass
+            if self.tries < limit && !matches!(kind, FailKind::EngineStart | FailKind::ServerCertificate) {
                 let delay = first_ms.saturating_mul(1u64 << self.tries.min(32)).min(max_ms);
                 self.phase = Phase::Backoff {
                     until: MonoMs(now.0 + delay),
@@ -561,6 +564,7 @@ impl Session {
             FailKind::Unreachable if udp_only => "diag-udp-blocked",
             FailKind::TunnelLost => "diag-tunnel-lost",
             FailKind::DnsFailed => "diag-dns-failed",
+            FailKind::ServerCertificate => "diag-server-certificate",
             _ => "diag-unreachable",
         };
         self.phase = Phase::Error(diagnosis(message, Some(kind), Some(failed.id)));

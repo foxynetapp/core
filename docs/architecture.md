@@ -109,7 +109,7 @@ runner: effects = session.handle(now, input)   // Input: Start(plan) | Stop | Fa
 ```
 
 Facts report what the runner saw: up, failed (classified as engine start, tunnel lost, unreachable, DNS
-failed or no network), network changed, traffic stats, probe result, asset stored or failed. The machine owns retries, failover to the next candidate, balancer health checks and reconnect policy
+failed, no network or server certificate refused), network changed, traffic stats, probe result, asset stored or failed. The machine owns retries, failover to the next candidate, balancer health checks and reconnect policy
 (each module declares its own `Reconnect`). `Resumed` covers sleep and hibernation, when deadlines may have
 jumped.
 
