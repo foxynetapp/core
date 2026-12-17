@@ -1345,6 +1345,8 @@ ui-tx-found = { $count ->
 }
 ui-tx-none = No Foxy device found yet. Open Receive from another device on it.
 ui-tx-not-found = No device on this Wi-Fi shows that code. Check the digits, and that both are on the same Wi-Fi.
+ui-tx-unconfirmed = It may have arrived. Check the other device before sending again.
+ui-tx-too-long = This is too long to send to a device. Send a subscription URL or a shorter link instead.
 ui-tx-what = What to send
 ui-tx-what-ph = Subscription URL, server link or config text
 ui-tx-ask-any = Send to this device?
