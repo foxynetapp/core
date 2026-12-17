@@ -140,6 +140,7 @@ pub fn subscription_servers(global: &GlobalSettings) -> Vec<(String, PlanServer)
                 },
                 resolved: resolve(global, &provider, None),
                 chain: Vec::new(),
+                notices: Vec::new(),
             };
             (format!("sub-{:02}-{}", i + 1, s.protocol), p)
         })
@@ -352,6 +353,7 @@ fn golden_other_protocols() {
             },
             resolved: resolve(&GlobalSettings::default(), &Overrides::default(), None),
             chain: Vec::new(),
+            notices: Vec::new(),
         };
         let g = generate(&p, &settings(GeoAssets::default()), &slots()).unwrap();
         write_all(name, &g);
@@ -377,6 +379,7 @@ fn golden_sing_box_with_geo_rules_local_proxy() {
         },
         resolved: provider_routing,
         chain: Vec::new(),
+        notices: Vec::new(),
     };
     assert!(matches!(
         generate(&p, &settings(GeoAssets::default()), &slots()),
@@ -418,6 +421,7 @@ pub fn usub_servers() -> Vec<(String, PlanServer)> {
                 },
                 resolved: resolve(&GlobalSettings::default(), &provider, None),
                 chain: Vec::new(),
+                notices: Vec::new(),
             };
             (format!("usub-{:02}-{}", i + 1, s.protocol), p)
         })
@@ -464,6 +468,7 @@ fn system_vpn_and_amneziawg_are_l3() {
             data: ModuleData { version: 1, value },
             resolved: resolve(&GlobalSettings::default(), &Overrides::default(), None),
             chain: Vec::new(),
+            notices: Vec::new(),
         };
         let g = generate(&p, &settings(GeoAssets::default()), &slots()).unwrap();
         let l3 = g.l3.as_ref().unwrap();
@@ -540,6 +545,7 @@ fn server_hosts_are_pinned() {
             data: ModuleData { version: 1, value },
             resolved: resolve(&GlobalSettings::default(), &Overrides::default(), None),
             chain: Vec::new(),
+            notices: Vec::new(),
         }));
     }
     for (_, s) in &mut servers {
@@ -630,6 +636,7 @@ fn final_action_direct() {
                         "port": 51820, "allowed_ips": ["0.0.0.0/0"] }] }) },
         resolved: resolve(&GlobalSettings::default(), &Overrides::default(), None),
         chain: Vec::new(),
+        notices: Vec::new(),
     };
     wg.resolved.routing.value.final_action = crate::routing::Action::Direct;
     let g = generate(&wg, &settings(geo), &slots()).unwrap();
@@ -862,6 +869,7 @@ fn templated(id: i64, protocol: &str, host: &str) -> PlanServer {
         data: ModuleData { version: m.data_version(), value },
         resolved: resolve(&GlobalSettings::default(), &Overrides::default(), None),
         chain: Vec::new(),
+        notices: Vec::new(),
     }
 }
 

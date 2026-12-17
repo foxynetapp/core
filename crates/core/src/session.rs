@@ -3,7 +3,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use foxy_module::Reconnect;
+use foxy_module::{Reconnect, TrafficMode};
 
 use crate::assets::AssetRef;
 use crate::model::{MonoMs, ServerId};
@@ -131,6 +131,9 @@ pub struct SessionEvent {
     /// Fluent ids of notes for the main screen while the session runs (`notice-server-dns-fallback`).
     #[serde(default)]
     pub notices: Vec<String>,
+    /// The traffic mode the running attempt uses (after capability fallback); `None` when no session runs.
+    #[serde(default)]
+    pub traffic_mode: Option<TrafficMode>,
 }
 /// Handshake deadline: no `Up` by then counts as `Unreachable`.
 pub const HANDSHAKE_MS: u64 = 15_000;
@@ -182,6 +185,8 @@ pub struct Session {
     expected_wake: Option<MonoMs>,
     /// The running attempt's [`crate::plan::NetworkPlan::notices`].
     notices: Vec<String>,
+    /// The running attempt's [`crate::plan::NetworkPlan::mode`].
+    mode: Option<TrafficMode>,
     /// A balancer's next health check and the misses in a row.
     probe: Option<(MonoMs, u32)>,
 }
@@ -202,6 +207,7 @@ impl Session {
             run: (0, 0),
             expected_wake: None,
             notices: Vec::new(),
+            mode: None,
             probe: None,
         }
     }
@@ -241,6 +247,7 @@ impl Session {
             } else {
                 Vec::new()
             },
+            traffic_mode: self.mode.filter(|_| active),
         }
     }
 
@@ -451,8 +458,11 @@ impl Session {
         let plan = self.plan.as_ref().expect("active session has a plan");
         let server = &plan.servers[self.attempt];
         match crate::generate::generate(server, &plan.settings, &self.slots) {
-            Ok(g) => {
+            Ok(mut g) => {
+                // the server's own notes (a traffic mode it ignores) first: live info shows them, the runner logs them
+                g.network.notices.splice(0..0, server.notices.iter().cloned());
                 self.notices = g.network.notices.clone();
+                self.mode = Some(g.network.mode);
                 let wait = match &g.l3 {
                     Some(l3) if l3.engine == foxy_module::Engine::SystemVpn => SYSTEM_VPN_HANDSHAKE_MS,
                     _ => HANDSHAKE_MS,

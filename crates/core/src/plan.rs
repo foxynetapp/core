@@ -45,6 +45,9 @@ pub struct PlanServer {
     /// `chain[1]` carries `chain[0]`'s… Only the last hop is dialled from this device.
     #[serde(default)]
     pub chain: Vec<ChainHop>,
+    /// Fluent ids for live info about settings this server ignores (`notice-traffic-mode-local`).
+    #[serde(default)]
+    pub notices: Vec<String>,
 }
 
 /// One server of a `dialerProxy` chain (at most [`DIALER_DEPTH`]).

@@ -100,6 +100,17 @@ pub fn intersect(
     }
 }
 
+/// The live-info note when the protocol itself can't use the wanted traffic mode (SSTP, WireGuard… always tunnel
+/// the whole system). A mode only the platform lacks is not this server's doing, so it gets none.
+pub fn ignored_mode(module: &ModuleCaps, wanted: TrafficMode) -> Option<&'static str> {
+    match wanted {
+        _ if module.traffic_modes.contains(&wanted) => None,
+        TrafficMode::LocalProxy => Some("notice-traffic-mode-local"),
+        TrafficMode::SystemProxy => Some("notice-traffic-mode-system"),
+        TrafficMode::Tun => None,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,6 +162,21 @@ mod tests {
                 message: "cap-traffic-mode"
             }]
         );
+    }
+
+    #[test]
+    fn tun_only_protocol_notes_the_ignored_mode() {
+        assert_eq!(ignored_mode(&wg(), TrafficMode::LocalProxy), Some("notice-traffic-mode-local"));
+        assert_eq!(ignored_mode(&wg(), TrafficMode::SystemProxy), Some("notice-traffic-mode-system"));
+        assert_eq!(ignored_mode(&wg(), TrafficMode::Tun), None);
+        // a proxy protocol can do every mode: a platform without system proxy (Android) is not its doing
+        let proxy = ModuleCaps {
+            engine: Engine::Xray,
+            traffic_modes: &[TrafficMode::Tun, TrafficMode::SystemProxy, TrafficMode::LocalProxy],
+            ..wg()
+        };
+        assert_eq!(ignored_mode(&proxy, TrafficMode::SystemProxy), None);
+        assert_eq!(ignored_mode(&proxy, TrafficMode::LocalProxy), None);
     }
 
     #[test]

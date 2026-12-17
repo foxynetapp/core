@@ -107,6 +107,7 @@ traffic-proxy = پراکسی سیستم
 traffic-local-proxy = فقط پورت‌های پراکسی محلی
 # new
 hint-dns-servers = IP ساده، یا آدرس‌های https:// و tls://. به ترتیب پرسیده می‌شوند.
+hint-traffic-mode = WireGuard، AmneziaWG، OpenVPN و VPNهای سیستمی (SSTP، L2TP، PPTP، IKEv2) همیشه همهٔ ترافیک سیستم را از تونل می‌گذرانند، هر چه اینجا انتخاب شود.
 # new
 hint-rules = یک دامنه، IP-CIDR، کشور، برنامه یا فهرست قانون را تطبیق بده و آن را به پراکسی، مستقیم یا مسدود بفرست. بقیه از پراکسی می‌روند.
 # new
