@@ -1217,6 +1217,14 @@ impl Core {
         Ok(id)
     }
 
+    /// Saves the editor's copy of a server (Duplicate & edit, Save on a subscription server) as a new user server,
+    /// which becomes the selection: the next Connect uses it. A running session stays where it is.
+    pub async fn save_copy(&self, d: ServerDraft) -> Result<ServerId> {
+        let id = self.save_server(ServerDraft { id: None, ..d }).await?;
+        self.set_last_target(ConnectTarget::Server(id)).await?;
+        Ok(id)
+    }
+
     /// "Duplicate & edit": a user-owned copy, also of subscription servers.
     pub async fn duplicate_server(&self, id: ServerId, into: GroupId) -> Result<ServerId> {
         let db = self.db();

@@ -191,6 +191,23 @@ impl FoxyCore {
         Ok(block_on(self.core.save_server(draft))?.0)
     }
 
+    /// Saves the editor's copy of a server as a new user server and selects it (`last_target`).
+    pub fn save_copy(
+        &self, group: i64, name: String, protocol: String, data_json: String, country: Option<String>,
+        overrides_json: String,
+    ) -> Result<i64, FoxyError> {
+        let draft = ServerDraft {
+            id: None,
+            group: GroupId(group),
+            name,
+            protocol,
+            data: parse(&data_json)?,
+            country,
+            overrides: if overrides_json.is_empty() { Default::default() } else { parse(&overrides_json)? },
+        };
+        Ok(block_on(self.core.save_copy(draft))?.0)
+    }
+
     pub fn duplicate_server(&self, id: i64, into: i64) -> Result<i64, FoxyError> {
         Ok(block_on(self.core.duplicate_server(ServerId(id), GroupId(into)))?.0)
     }
