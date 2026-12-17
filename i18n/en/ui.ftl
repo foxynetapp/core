@@ -898,6 +898,7 @@ ui-set-logs-hint = Files in this folder hide secrets but not server addresses or
 ui-set-logs-hint-portable = Files in this folder hide secrets but not server addresses or the sites you visit. Anyone who can open this folder can read them. To share a log, use Export logs.
 ui-set-portable = Portable version. Data is kept in { $path }.
 ui-portable-declined = Foxy needs administrator permission to connect. The permission prompt was declined.
+ui-portable-no-agent = Foxy needs administrator permission to connect, but no permission prompt can open: no polkit agent is running. Start one (for example lxqt-policykit or polkit-gnome) and connect again, or install the Foxy package instead.
 ui-portable-failed = Foxy’s service did not start. Check that the portable folder is complete and on a local drive, then try again.
 ui-portable-installed-busy = The installed Foxy is connected. Disconnect it first.
 ui-set-lookups = Automatic lookups
