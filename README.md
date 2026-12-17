@@ -7,7 +7,7 @@ the data model, storage, parsing share links and subscriptions, protocol forms a
 resolution, routing, native engine config generation, and the connection state machine. Platform apps are thin
 shells around it. They draw the UI, do the network I/O core asks for, and run the engines core configures.
 
-> Status: **1.1.0**.
+> Status: **1.2.0**.
 
 ## What it does
 
