@@ -211,6 +211,13 @@ pub fn normalize(typed: &str) -> Option<String> {
     (out.len() == 8).then_some(out)
 }
 
+/// Whether `text` fits in one send: the sealed `/rx/2` body (with the longest exchange id) is at most [`MAX_BODY`].
+/// Check before sending; a receiver refuses a longer one.
+pub fn fits(text: &str) -> bool {
+    let id = u32::MAX.to_string().len() + 1; // "<id>."
+    id + (text.len() + 16).div_ceil(3) * 4 <= MAX_BODY // base64 of the text and its 16-byte tag
+}
+
 /// The TCP port in a discovery answer.
 pub fn answered_port(datagram: &[u8]) -> Option<u16> {
     std::str::from_utf8(datagram).ok()?.strip_prefix(ANSWER)?.trim().parse().ok().filter(|p| *p != 0)
@@ -484,6 +491,18 @@ mod tests {
         assert!(scanned(&r.qr("203.0.113.5", 9)).is_none(), "outside the LAN");
         assert!(scanned("foxy://import?v=1&d=abc").is_none());
         assert!(scanned("vless://a@b:1").is_none());
+    }
+
+    #[test]
+    fn fits_matches_what_the_receiver_takes() {
+        let largest = (0..MAX_BODY).rev().find(|n| fits(&"x".repeat(*n))).unwrap();
+        assert!(!fits(&"x".repeat(largest + 1)));
+        // the test exchange's id is "0", shorter than the worst case fits() allows for: 12 more bytes is over anyway
+        for (n, taken) in [(largest, true), (largest + 12, false)] {
+            let mut r = receiver();
+            let code = r.shown();
+            assert_eq!(send(&mut r, &code, &"x".repeat(n), 1).0.is_some(), taken, "{n} bytes");
+        }
     }
 
     #[test]

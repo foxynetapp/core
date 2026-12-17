@@ -981,6 +981,12 @@ pub fn share_answered_port(datagram: Vec<u8>) -> Option<u16> {
     rx::answered_port(&datagram)
 }
 
+/// Whether `text` is short enough to send (a receiver refuses a longer one): check before sending.
+#[uniffi::export]
+pub fn share_fits(text: String) -> bool {
+    rx::fits(&text)
+}
+
 /// A typed code as 8 ASCII digits (Persian and Arabic digits, spaces and dashes accepted), or `None`.
 #[uniffi::export]
 pub fn share_code(typed: String) -> Option<String> {
