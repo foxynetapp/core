@@ -47,7 +47,12 @@ ui-unit-mbps = م‌ب/ث
 ui-unit-ms = م‌ث
 
 ## Main screen: error
-ui-error-title = سرور پاسخ نداد.
+ui-error-server = به سرور دسترسی نشد.
+ui-error-local = اتصال شروع نشد.
+ui-error-permission = اجازه لازم است.
+ui-error-service = به سرویس Foxy دسترسی نیست.
+ui-error-blocked = ترافیک مسدود است.
+ui-service-lost = ارتباط با سرویس Foxy قطع شد.
 ui-details-logs = جزئیات و گزارش‌ها
 
 ## Have a problem?

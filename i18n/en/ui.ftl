@@ -45,7 +45,13 @@ ui-unit-mbps = Mb/s
 ui-unit-ms = ms
 
 ## Main screen: error
-ui-error-title = The server didn't answer.
+# The error card's heading, chosen by core's session::error_heading from the cause
+ui-error-server = Couldn't reach the server.
+ui-error-local = Couldn't start the connection.
+ui-error-permission = Permission needed.
+ui-error-service = Can't reach Foxy's service.
+ui-error-blocked = Traffic is blocked.
+ui-service-lost = Lost contact with the Foxy service.
 ui-details-logs = Details & logs
 
 ## Have a problem?

@@ -121,6 +121,18 @@ pub struct Diagnosis {
     pub server: Option<ServerId>,
 }
 
+/// The error card's heading (a Fluent id) for a failure's reason id: a diagnosis, or a shell's own cause (the
+/// portable service, the kill-switch block). An unknown id is taken as the server's side.
+pub fn error_heading(reason_id: &str) -> &'static str {
+    match reason_id {
+        "diag-engine-start" | "diag-asset-failed" | "diag-no-server" | "diag-plan-failed" => "ui-error-local",
+        "ui-portable-declined" | "ui-portable-no-agent" => "ui-error-permission",
+        "ui-portable-failed" | "ui-portable-installed-busy" | "ui-service-lost" => "ui-error-service",
+        "ui-set-ks-on" => "ui-error-blocked",
+        _ => "ui-error-server",
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SessionEvent {
     pub state: SessionState,
