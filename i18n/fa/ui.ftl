@@ -1502,6 +1502,7 @@ ui-log-none = سرویس Foxy اجرا نمی‌شود، پس گزارشی بر�
 ui-log-exported = گزارش با نام { $file } ذخیره شد. رمزها و میزبان سرورها پنهان‌اند.
 # new
 ui-log-export-fail = خروجی گزارش ساخته نشد: { $error }
+ui-log-clear-fail = گزارش پاک نشد: { $error }
 # new
 ui-log-copied = { $count } خط کپی شد.
 # new

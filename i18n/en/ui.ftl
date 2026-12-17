@@ -1104,6 +1104,7 @@ ui-log-fail = Couldn’t read the log:
 ui-log-none = The Foxy service isn’t running, so there’s no log to show.
 ui-log-exported = Log saved as { $file }. Secrets and server hosts are hidden.
 ui-log-export-fail = Couldn’t export the log: { $error }
+ui-log-clear-fail = Couldn’t clear the log: { $error }
 ui-log-copied = { $count ->
         [one] Copied { $count } line.
        *[other] Copied { $count } lines.
