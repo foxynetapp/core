@@ -290,6 +290,20 @@ fn engine_start_is_not_retried_on_the_same_server() {
 }
 
 #[test]
+fn server_certificate_fails_over_without_redial_then_says_why() {
+    let p = plan_of("ikev2", 2);
+    let (a, b) = (p.servers[0].id, p.servers[1].id);
+    let mut s = Session::new(slots(Some("Ethernet")));
+    assert_eq!(started(&s.handle(t(0), Input::Start(p))), Some(a));
+    up(&mut s, 1);
+    // lost while up: no 60 s redial of a, straight to b
+    assert_eq!(started(&fail(&mut s, 5, FailKind::ServerCertificate)), Some(b));
+    fail(&mut s, 6, FailKind::ServerCertificate);
+    let SessionState::Error { diagnosis } = state(&s) else { panic!("{:?}", state(&s)) };
+    assert_eq!(diagnosis.message, "diag-server-certificate");
+}
+
+#[test]
 fn late_wake_is_resume_not_timeout() {
     let p = plan(2);
     let a = p.servers[0].id;
@@ -566,7 +580,8 @@ fn random_inputs_hold_invariants() {
                         FailKind::TunnelLost,
                         FailKind::Unreachable,
                         FailKind::NoNetwork,
-                    ][rnd(4) as usize],
+                        FailKind::ServerCertificate,
+                    ][rnd(5) as usize],
                     detail: String::new(),
                 }),
                 6 => {

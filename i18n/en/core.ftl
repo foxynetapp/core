@@ -196,6 +196,7 @@ diag-engine-start = The connection engine could not start with this server's set
 diag-unreachable = The server did not answer.
 diag-udp-blocked = This protocol uses UDP and no reply came back. UDP may be blocked here, or the server's key or pre-shared key may be wrong (servers ignore a wrong key). Try a TCP server (VLESS, Trojan), or check the key.
 diag-tunnel-lost = The connection was lost.
+diag-server-certificate = The server's security certificate was refused: it has expired, isn't valid yet, was made for another name or isn't trusted. The connection was stopped to keep your password safe. The server's operator must fix the certificate. A wrong date or time on this device causes the same error.
 
 ## --- AmneziaWG and the system VPNs ---
 

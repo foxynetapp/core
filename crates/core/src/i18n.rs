@@ -218,6 +218,7 @@ mod tests {
             "diag-unreachable",
             "diag-udp-blocked",
             "diag-tunnel-lost",
+            "diag-server-certificate",
             "diag-draft-reality",
             "diag-draft-tls",
             "diag-draft-rejected",
