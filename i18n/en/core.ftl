@@ -191,6 +191,7 @@ error-asset-hash = The file isn't the one the provider published (its SHA-256 di
 
 ## Diagnosis
 diag-no-server = There is no server to connect to.
+diag-plan-failed = The connection could not be set up with this server's settings.
 diag-asset-failed = A routing file could not be downloaded or checked. Retry, or check the rule-set source.
 diag-engine-start = The connection engine could not start with this server's settings.
 diag-unreachable = The server did not answer.

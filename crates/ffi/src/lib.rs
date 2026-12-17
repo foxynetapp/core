@@ -856,6 +856,12 @@ pub fn is_rtl(locale: String) -> bool {
     foxy_core::i18n::is_rtl(&locale)
 }
 
+/// The error card's heading (a Fluent id) for a failure's reason id.
+#[uniffi::export]
+pub fn error_heading(reason_id: String) -> String {
+    foxy_core::session::error_heading(&reason_id).to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

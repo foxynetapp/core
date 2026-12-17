@@ -673,3 +673,22 @@ fn server_notices_reach_live_info_and_the_start_effect() {
     let off = s.status(t(3));
     assert!(off.notices.is_empty() && off.traffic_mode.is_none());
 }
+
+#[test]
+fn error_heading_by_cause() {
+    for (reason, heading) in [
+        ("diag-unreachable", "ui-error-server"),
+        ("diag-server-certificate", "ui-error-server"),
+        ("something-new", "ui-error-server"),
+        ("diag-engine-start", "ui-error-local"),
+        ("diag-plan-failed", "ui-error-local"),
+        ("ui-portable-declined", "ui-error-permission"),
+        ("ui-service-lost", "ui-error-service"),
+        ("ui-set-ks-on", "ui-error-blocked"),
+    ] {
+        assert_eq!(error_heading(reason), heading, "{reason}");
+        for ftl in [include_str!("../../../../i18n/en/ui.ftl"), include_str!("../../../../i18n/fa/ui.ftl")] {
+            assert!(ftl.contains(&format!("\n{heading} = ")), "{heading} missing");
+        }
+    }
+}
