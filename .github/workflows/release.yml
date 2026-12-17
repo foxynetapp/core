@@ -19,10 +19,16 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android,x86_64-linux-android
-      - run: cargo test --workspace --locked
+      # ci.yml's android job keeps this cache on main (a tag can't restore another tag's cache)
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: android
+          save-if: false
       - name: Install NDK
         run: echo "y" | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$NDK_VERSION" > /dev/null
-      - run: cargo install cargo-ndk --locked
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-ndk
       - name: Build libfoxy and Kotlin bindings
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/$NDK_VERSION" ./.github/scripts/android.sh dist/foxy-core
       - name: Package
