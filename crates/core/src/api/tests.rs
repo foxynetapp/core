@@ -268,6 +268,37 @@ fn refresh_cycle() {
 }
 
 #[test]
+fn saved_copy_becomes_the_selection() {
+    block_on(async {
+        let (c, _) = core();
+        let g = c.add_subscription("https://sub.example/s", "P", &response(), UnixSecs(0)).await.unwrap();
+        let orig = c.servers(g).await.unwrap()[1].clone();
+        c.set_last_target(ConnectTarget::Server(orig.id)).await.unwrap();
+        let draft = |id| ServerDraft {
+            id,
+            group: MY_SERVERS,
+            name: "P (copy)".into(),
+            protocol: orig.protocol.clone(),
+            data: orig.data.value.clone(),
+            country: None,
+            overrides: Overrides::default(),
+        };
+        // a plain new server doesn't move the selection
+        let plain = c.save_server(draft(None)).await.unwrap();
+        assert_eq!(c.last_target().await.unwrap(), Some(ConnectTarget::Server(orig.id)));
+        // a copy does, even when the draft still names its source
+        let copy = c.save_copy(draft(Some(orig.id))).await.unwrap();
+        assert_ne!(copy, plain);
+        assert_eq!(c.last_target().await.unwrap(), Some(ConnectTarget::Server(copy)));
+        assert_eq!(c.server(copy).await.unwrap().group, MY_SERVERS);
+        assert_eq!(c.server(orig.id).await.unwrap(), orig, "the subscription server is untouched");
+        // a copy can't land in a subscription group
+        assert!(c.save_copy(ServerDraft { group: g, ..draft(None) }).await.is_err());
+        assert_eq!(c.last_target().await.unwrap(), Some(ConnectTarget::Server(copy)));
+    });
+}
+
+#[test]
 fn user_servers_edit_duplicate_override() {
     block_on(async {
         let (c, _) = core();
