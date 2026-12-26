@@ -1,5 +1,7 @@
 # foxy-core
 
+![24 VPN protocols in one Rust library, with a short code sample](docs/images/core-hero.png)
+
 The shared core of **Foxy**, an open-source, provider-neutral, multi-protocol VPN client.
 
 foxy-core is a Rust workspace that owns everything about a VPN client that doesn't touch the operating system:
